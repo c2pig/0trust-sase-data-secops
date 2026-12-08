@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" font-family="Inter, system-ui, -apple-system, sans-serif">
+  <rect width="1180" height="860" fill="#f8fafc" />
+  <text x="36" y="40" fill="#0f172a" font-size="20" font-weight="700">SASE, Data Security &amp; SecOps SOAR — Workbench 4 Architecture (&lt; $10/mo)</text>
+  <text x="36" y="62" fill="#64748b" font-size="12.5">Route: new-lab.0trust.dev/sase-data-secops · Repo: c2pig/0trust-sase-data-secops · Cloud Run zerotrust-lab-sase-data-secops (min_instance_count = 0)</text>
+
+  <rect x="36" y="82" width="1108" height="58" rx="8" fill="#0f172a" />
+  <text x="56" y="106" fill="#ffffff" font-size="13" font-weight="700">Plane 1 · Edge Zero Trust Front Door: Cloudflare Access (Okta 12h) → 0trust-lab-router → Cloudflare Pages SPA (Split View)</text>
+  <text x="56" y="126" fill="#94a3b8" font-size="11" font-family="monospace">X-Verified-User-* · X-Lab-Router-Secret · W3C traceparent · /api/sase-data-secops/{state,policy,sase/*,dlp/kyc,bi/dataset,vault/*,auth/*,sigma/rules,soar/*,reset}</text>
+
+  <rect x="36" y="156" width="540" height="64" rx="10" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5" />
+  <text x="54" y="182" fill="#1e3a8a" font-size="13" font-weight="700">Left · Op/Eng Task Screen (emits Good + Bad events only)</text>
+  <text x="54" y="202" fill="#1e40af" font-size="11">Samira (WARP vs BYOD) · Mei-Ling / Devon (KYC, BI, erasure) · Tyler vs Actor</text>
+  <rect x="604" y="156" width="540" height="64" rx="10" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1.5" />
+  <text x="622" y="182" fill="#064e3b" font-size="13" font-weight="700">Right · Sec Role Control Plane (zero attack / inject triggers · zero tours)</text>
+  <text x="622" y="202" fill="#065f46" font-size="11">Cloudflare One (Access + DNS) · Cloud DLP / KMS Vault · Splunk ES &amp; Tines Storyboard</text>
+
+  <rect x="36" y="240" width="540" height="196" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="52" y="266" fill="#0f172a" font-size="14" font-weight="700">Plane 2 · SASE Posture Gate &amp; Zero-Ingress Origin</text>
+  <text x="52" y="284" fill="#475569" font-size="11" font-family="monospace">services/sase/sase.ts · M1</text>
+  <rect x="54" y="296" width="504" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe" />
+  <text x="66" y="313" fill="#1e40af" font-size="11" font-weight="600">Access posture rule (WARP · disk encryption · OS minimum · managed)</text>
+  <text x="66" y="328" fill="#1e40af" font-size="10.5">fail → 403 ACCESS_DENIED before any tunnel token is minted</text>
+  <rect x="54" y="344" width="504" height="40" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+  <text x="66" y="361" fill="#065f46" font-size="11" font-weight="600">IAM-locked private origin erp.fincore.internal</text>
+  <text x="66" y="376" fill="#065f46" font-size="10.5">accepts only HMAC tunnel tokens (60 s, session-bound) · direct hit → 401 ORIGIN_IAM_LOCKED</text>
+  <rect x="54" y="392" width="504" height="36" rx="6" fill="#fef2f2" stroke="#fecaca" />
+  <text x="66" y="409" fill="#991b1b" font-size="11" font-weight="600">Gateway DNS sinkhole</text>
+  <text x="66" y="423" fill="#991b1b" font-size="10.5">shadow-llm-upload.example → NXDOMAIN 0.0.0.0 · api.github.com → NOERROR</text>
+
+  <rect x="604" y="240" width="540" height="196" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="620" y="266" fill="#0f172a" font-size="14" font-weight="700">Plane 3 · Real Cloud DLP &amp; Per-Tenant BYOK Vault</text>
+  <text x="620" y="284" fill="#475569" font-size="11" font-family="monospace">services/dlp/dlp.ts · services/kms/vault.ts · M2 + M3</text>
+  <rect x="622" y="296" width="504" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe" />
+  <text x="634" y="313" fill="#1e40af" font-size="11" font-weight="600">GCP Sensitive Data Protection (REAL · roles/dlp.user)</text>
+  <text x="634" y="328" fill="#1e40af" font-size="10.5">content.inspect AKIA… → 403 · content.deidentify CRYPTO_DETERMINISTIC → tok_*</text>
+  <rect x="622" y="344" width="504" height="40" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+  <text x="634" y="361" fill="#065f46" font-size="11" font-weight="600">GCP Cloud KMS kr-sase-data-secops (REAL)</text>
+  <text x="634" y="376" fill="#065f46" font-size="10.5">key-byok-root wraps tenant KEKs (AAD session|kek) · key-shred-receipt-es256 signs</text>
+  <rect x="622" y="392" width="504" height="36" rx="6" fill="#fffbeb" stroke="#fde68a" />
+  <text x="634" y="409" fill="#92400e" font-size="11" font-weight="600">WebCrypto envelope: AES-KW-256 KEK → AES-GCM-256 DEK</text>
+  <text x="634" y="423" fill="#92400e" font-size="10.5">apac-01 · emea-99 · amer-42 · shred KEK → 410 CRYPTO_SHREDDED_KEY_REVOKED</text>
+
+  <rect x="36" y="452" width="1108" height="132" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="54" y="478" fill="#0f172a" font-size="14" font-weight="700">Plane 4 · Sigma Detection Engine → Tines SOAR Containment (M4)</text>
+  <text x="54" y="496" fill="#475569" font-size="11" font-family="monospace">services/sigma/engine.ts · services/soar/tines.ts</text>
+  <rect x="54" y="508" width="340" height="62" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+  <text x="66" y="526" fill="#334155" font-size="11" font-weight="600">Auth log (normal Tokyo 200 baseline)</text>
+  <text x="66" y="542" fill="#334155" font-size="10.5">Tyler · Tokyo AS2516 · External Actor</text>
+  <text x="66" y="558" fill="#334155" font-size="10.5">AS203020 (stuffing) · AS37148 (Lagos)</text>
+  <rect x="410" y="508" width="340" height="62" rx="6" fill="#fef2f2" stroke="#fecaca" />
+  <text x="422" y="526" fill="#991b1b" font-size="11" font-weight="600">Sigma rules + v2 correlations (REAL)</text>
+  <text x="422" y="542" fill="#991b1b" font-size="10.5">IMPOSSIBLE_TRAVEL value_count · CREDENTIAL_STUFFING</text>
+  <text x="422" y="558" fill="#991b1b" font-size="10.5">event_count · CANARY_ACCESS selection → notable</text>
+  <rect x="766" y="508" width="360" height="62" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+  <text x="778" y="526" fill="#065f46" font-size="11" font-weight="600">Tines Free story webhook (HMAC-SHA256, 4 s)</text>
+  <text x="778" y="542" fill="#065f46" font-size="10.5">CAEP_SESSION_REVOKE → 401 · WAF_ASN_BLOCK → 403</text>
+  <text x="778" y="558" fill="#065f46" font-size="10.5">signed response / callback · local fallback · append-only</text>
+  <line x1="394" y1="539" x2="408" y2="539" stroke="#64748b" stroke-width="1.5" />
+  <line x1="750" y1="539" x2="764" y2="539" stroke="#64748b" stroke-width="1.5" />
+
+  <rect x="36" y="600" width="1108" height="92" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="54" y="626" fill="#0f172a" font-size="14" font-weight="700">Plane 5 · State &amp; Observability</text>
+  <text x="54" y="648" fill="#475569" font-size="11" font-family="monospace">Firestore Native (default) · lab:sase-data-secops:&lt;sid&gt; · 1h TTL (kv_state.expireAt) · access/DNS logs, BI rows, wrapped KEKs, auth log, notables, incidents</text>
+  <text x="54" y="668" fill="#475569" font-size="11" font-family="monospace">Grafana Cloud OTLP (/v1/traces, /v1/logs) · W3C traceparent end to end · Pages Functions fallback = same handler with offline DLP/KMS doubles</text>
+
+  <rect x="36" y="708" width="1108" height="128" rx="10" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" />
+  <text x="54" y="734" fill="#9a3412" font-size="13" font-weight="700">Real vs. Emulated boundary</text>
+  <text x="54" y="756" fill="#7c2d12" font-size="11.5">REAL: Cloud DLP inspect/deidentify · Cloud KMS encrypt/decrypt + ES256 sign · WebCrypto AES-KW/AES-GCM · Sigma evaluator · Tines webhook (when configured).</text>
+  <text x="54" y="776" fill="#7c2d12" font-size="11.5">EMULATED: device posture profiles, synthetic auth traffic and ledger rows; offline DLP/KMS doubles in CI / Pages fallback; local SOAR fallback when Tines is unset or slow.</text>
+  <text x="54" y="796" fill="#7c2d12" font-size="11.5">Infra: infra/terraform (tfstate gs://0trust-dev-tfstate · labs/sase-data-secops) · runtime SA sa-lab-sase-data-secops · deployer SA sa-deploy-sase-data-secops via WIF OIDC.</text>
+  <text x="54" y="816" fill="#7c2d12" font-size="11.5">Router: 0trust.dev workers/lab-router NEW_LAB_ROUTES[sase-data-secops] · CLOUD_RUN_ORIGIN_SASE_DATA_SECOPS (empty until first Cloud Run deploy).</text>
+</svg>

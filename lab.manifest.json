@@ -1,0 +1,57 @@
+{
+  "id": "sase-data-secops",
+  "title": "SASE, Data Security & SecOps SOAR",
+  "domainLabel": "SASE, Data & SecOps SOAR",
+  "description": "Gate a zero-ingress private origin on device posture and sinkhole shadow-AI DNS, block secrets and tokenize PII with real Cloud DLP, crypto-shred one tenant with per-tenant BYOK keys, and contain live Sigma detections with a Tines SOAR storyboard.",
+  "repo": "c2pig/0trust-sase-data-secops",
+  "routePath": "/sase-data-secops",
+  "apiPrefix": "/api/sase-data-secops",
+  "standaloneUrl": "https://new-lab.0trust.dev/sase-data-secops",
+  "localDevPort": 5187,
+  "archetype": "A+B+C",
+  "seats": [
+    {
+      "id": "ops",
+      "persona": "Samira Al-Mansoor / Mei-Ling Tan / Devon Park / Tyler Brooks / External Actor",
+      "roleLabel": "Op/Eng · Task Screen",
+      "appLabel": "WARP Laptop + KYC/BI Portal + Treasury Sign-in"
+    },
+    {
+      "id": "sec",
+      "persona": "Carlos Mendez / Elena Rostova / Amina Diallo",
+      "roleLabel": "Sec Role Control Plane (You)",
+      "appLabel": "Cloudflare One + Cloud DLP/KMS Vault + Splunk ES & Tines SOAR"
+    }
+  ],
+  "apiEndpoints": [
+    "/api/sase-data-secops/state",
+    "/api/sase-data-secops/reset",
+    "/api/sase-data-secops/policy",
+    "/api/sase-data-secops/sase/access",
+    "/api/sase-data-secops/sase/origin-direct",
+    "/api/sase-data-secops/sase/dns",
+    "/api/sase-data-secops/dlp/kyc",
+    "/api/sase-data-secops/bi/dataset",
+    "/api/sase-data-secops/vault/scope",
+    "/api/sase-data-secops/vault/erasure",
+    "/api/sase-data-secops/vault/shred",
+    "/api/sase-data-secops/vault/read",
+    "/api/sase-data-secops/auth/tyler",
+    "/api/sase-data-secops/auth/actor",
+    "/api/sase-data-secops/sigma/rules",
+    "/api/sase-data-secops/soar/run",
+    "/api/sase-data-secops/soar/callback"
+  ],
+  "kvPrefixes": [
+    "lab:sase-data-secops:"
+  ],
+  "infraDependencies": [
+    "managed-infrastructure/modules/cloudflare-pages-lab",
+    "managed-infrastructure/modules/cloud-run-lab",
+    "0trust-lab-router (new-lab.0trust.dev/*)"
+  ],
+  "diagrams": {
+    "localArchitectureMd": "docs/ARCHITECTURE.md",
+    "zoominSvg": "docs/diagrams/sase_data_secops_architecture.svg"
+  }
+}

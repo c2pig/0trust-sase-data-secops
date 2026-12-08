@@ -66,6 +66,8 @@ describe('Cloud DLP adapter', () => {
     const r = await deidentifyPii(REAL, rec);
     assert.equal(r.mode, 'gcp-cloud-dlp');
     const de = cap.find((c) => c.url.endsWith('content:deidentify'))!;
+    const keyLoc = /\/locations\/([^/]+)\//.exec(REAL.GCP_KMS_ROOT_KEY!)![1];
+    assert.equal(de.url, `https://dlp.googleapis.com/v2/projects/proj-x/locations/${keyLoc}/content:deidentify`, 'deidentify runs in the KMS key location');
     const cfg = de.body.deidentifyConfig.recordTransformations.fieldTransformations[0].primitiveTransformation.cryptoDeterministicConfig;
     assert.equal(cfg.cryptoKey.kmsWrapped.cryptoKeyName, REAL.GCP_KMS_ROOT_KEY);
     assert.ok(cfg.cryptoKey.kmsWrapped.wrappedKey);

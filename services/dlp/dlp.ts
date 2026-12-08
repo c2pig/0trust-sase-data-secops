@@ -21,16 +21,32 @@ export function useRealDlp(env: DlpEnv): boolean {
   return env.DLP_SANDBOX_FALLBACK !== 'true' && Boolean(env.GCP_PROJECT_ID?.trim());
 }
 
+/**
+ * DLP processing location. A KMS-wrapped crypto key must live in the same location as the
+ * DLP request, so content.deidentify runs in the key's region (e.g. us-central1).
+ */
+export function dlpLocation(env: DlpEnv, op: 'inspect' | 'deidentify'): string {
+  if (op !== 'deidentify') return 'global';
+  return /\/locations\/([^/]+)\//.exec(env.GCP_KMS_ROOT_KEY ?? '')?.[1] ?? 'global';
+}
+
 async function dlpCall(env: DlpEnv, op: 'inspect' | 'deidentify', body: unknown): Promise<Record<string, unknown>> {
   const token = await getGcpAccessToken(env);
   if (!token) throw new Error('GCP_DLP_NO_TOKEN');
-  const res = await fetch(`https://dlp.googleapis.com/v2/projects/${env.GCP_PROJECT_ID}/locations/global/content:${op}`, {
+  const res = await fetch(`https://dlp.googleapis.com/v2/projects/${env.GCP_PROJECT_ID}/locations/${dlpLocation(env, op)}/content:${op}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(4000)
   });
-  if (!res.ok) throw new Error(`GCP_DLP_${op.toUpperCase()}_HTTP_${res.status}`);
+  if (!res.ok) {
+    // API error text only (no request payload), trimmed, so the fallback warning says why.
+    const detail = await res
+      .json()
+      .then((b: { error?: { message?: string } }) => b?.error?.message ?? '')
+      .catch(() => '');
+    throw new Error(`GCP_DLP_${op.toUpperCase()}_HTTP_${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ''}`);
+  }
   return (await res.json()) as Record<string, unknown>;
 }
 

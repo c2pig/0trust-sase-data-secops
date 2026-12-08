@@ -18,6 +18,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-ci.yml@2ecb679b6da728f843c057116fd6e34e5204208d # main
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-ci.yml@0418c77981f036ba5445a9798b20d4fdf74b48c2 # main
     with:
       test_command: KMS_SANDBOX_FALLBACK=true DLP_SANDBOX_FALLBACK=true npm test

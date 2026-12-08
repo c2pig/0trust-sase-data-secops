@@ -20,7 +20,7 @@ jobs:
       deployments: write
       id-token: write
       packages: read
-    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-deploy.yml@2ecb679b6da728f843c057116fd6e34e5204208d # main
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-deploy.yml@0418c77981f036ba5445a9798b20d4fdf74b48c2 # main
     with:
       lab_slug: sase-data-secops
       pages_project_name: 0trust-sase-data-secops

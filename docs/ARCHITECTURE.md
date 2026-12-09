@@ -64,3 +64,7 @@ Strict role separation: the right pane has no attack or inject buttons and no `d
 State `gs://0trust-dev-tfstate` prefix `labs/sase-data-secops`. Pages project `0trust-sase-data-secops`; Cloud Run `zerotrust-lab-sase-data-secops` (`lab_slug = "sase-data-secops"`, `min_instance_count = 0`); KMS ring `kr-sase-data-secops` with `key-byok-root` (`roles/cloudkms.cryptoKeyEncrypterDecrypter`) and `key-shred-receipt-es256` (`roles/cloudkms.signerVerifier`), plus project `roles/dlp.user`, all for `sa-lab-sase-data-secops` only. Optional secrets: `tines_webhook_url_secret_id`, `tines_hmac_secret_id`. Deployer identity `sa-deploy-sase-data-secops` (WIF OIDC, defined in `managed-infrastructure`). Deploys run in GitHub Actions; the lab stack is applied from an operator session.
 
 Cost: two SOFTWARE KMS keys (~$0.12/mo) plus per-operation KMS charges, Cloud DLP inside the 1 GiB/mo free tier, Cloud Run scale-to-zero, Firestore free tier.
+
+## Decision events (telemetry)
+
+On Cloud Run the handler writes one `afi.event/v1` JSON line to stdout per decision reply (`services/telemetry/decisionEvent.ts`) with ids, reason code, decision and HTTP status only (no DLP quotes, no payloads). The platform log sink routes these to the BigQuery `telemetry` dataset and Grafana reads the same body. It is operational telemetry, not audit evidence.

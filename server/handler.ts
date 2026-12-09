@@ -1,4 +1,5 @@
 import { parseHardenedJsonRequest, parseOrCreateTraceparent, sanitizeSessionId, type BaseCloudRunEnv, type StateStore } from '@c2pig/lab-runtime';
+import { buildDecisionEvent, emitDecisionEvent } from '../services/telemetry/decisionEvent.ts';
 import {
   ACTOR_ACTIONS,
   API_PREFIX,
@@ -90,8 +91,9 @@ export async function handleSdsRequest(request: Request, env: SdsRuntimeEnv, mak
   const sid = sanitizeSessionId(parsed.sessionId);
   const b = parsed.body;
   const state = await loadSessionState(kv, sid, deps);
-  const reply = async (result: { httpStatus: number; state: typeof state }) => {
+  const reply = async (result: { httpStatus: number; outcomeCode?: string; state: typeof state }) => {
     await saveSessionState(kv, result.state);
+    emitDecisionEvent(buildDecisionEvent({ type: 'sds.decided', system: 'sase-data-secops', action: path, sessionId: sid, traceparent: tp, httpStatus: result.httpStatus, outcomeCode: result.outcomeCode ?? (result.httpStatus < 400 ? 'OK' : 'DENIED') }), typeof process !== 'undefined' ? process.env : {});
     return Response.json(result, { status: result.httpStatus, headers });
   };
 

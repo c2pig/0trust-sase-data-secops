@@ -1,6 +1,6 @@
 # 0trust-sase-data-secops
 
-Workbench 4 · SASE, Data Security & SecOps SOAR — `https://new-lab.0trust.dev/sase-data-secops`.
+Workbench 4 · SASE, Data Security & SecOps SOAR — `https://lab.0trust.dev/sase-data-secops`.
 Consolidates Legacy Lab 5 (`sase-tunnel`), Lab 6 (`secops-soar`) and Lab 7 (`data-byok`). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ```bash

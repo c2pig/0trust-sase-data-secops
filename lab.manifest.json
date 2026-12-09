@@ -6,7 +6,7 @@
   "repo": "c2pig/0trust-sase-data-secops",
   "routePath": "/sase-data-secops",
   "apiPrefix": "/api/sase-data-secops",
-  "standaloneUrl": "https://new-lab.0trust.dev/sase-data-secops",
+  "standaloneUrl": "https://lab.0trust.dev/sase-data-secops",
   "localDevPort": 5187,
   "archetype": "A+B+C",
   "seats": [
@@ -48,7 +48,7 @@
   "infraDependencies": [
     "managed-infrastructure/modules/cloudflare-pages-lab",
     "managed-infrastructure/modules/cloud-run-lab",
-    "0trust-lab-router (new-lab.0trust.dev/*)"
+    "0trust-lab-router (lab.0trust.dev/*)"
   ],
   "diagrams": {
     "localArchitectureMd": "docs/ARCHITECTURE.md",

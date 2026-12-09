@@ -11,7 +11,7 @@ locals {
 
 # ==============================================================================
 # Plane 1 · Static SPA Hosting (Cloudflare Pages)
-# Edge Access + 0trust-lab-router (new-lab.0trust.dev/*) are managed elsewhere and stay untouched.
+# Edge Access + 0trust-lab-router (lab.0trust.dev/*) are managed elsewhere and stay untouched.
 # ==============================================================================
 module "sase_data_secops_pages" {
   source = "git::https://github.com/c2pig/managed-infrastructure.git//modules/cloudflare-pages-lab?ref=v1.1.0"

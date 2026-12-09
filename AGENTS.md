@@ -1,4 +1,4 @@
-# SASE, Data Security & SecOps SOAR (`0trust-sase-data-secops` — `new-lab.0trust.dev/sase-data-secops`)
+# SASE, Data Security & SecOps SOAR (`0trust-sase-data-secops` — `lab.0trust.dev/sase-data-secops`)
 Local: `docs/ARCHITECTURE.md`, `docs/diagrams/sase_data_secops_architecture.svg` (enforced by `.github/workflows/diagram-check.yml`).
 Global sync targets in `c2pig/0trust.dev`: `docs/WORKBENCHES_2_3_4_ARCHITECTURE.md`, `docs/ARCHITECTURE.md`, `docs/diagrams/platform_capability_zoomin.svg` (when `lab.manifest.json`, `/api/sase-data-secops/*` endpoints, `lab:sase-data-secops:` KV prefixes, KMS/DLP IAM, or the Tines webhook boundary change).
 Follow `0trust.dev/AGENTS.md` for scoped diagram sync and PR/merge rules.

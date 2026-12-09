@@ -1,6 +1,6 @@
 # Workbench 4 · SASE, Data Security & SecOps SOAR — Architecture
 
-- **Repo:** `c2pig/0trust-sase-data-secops` · **Route:** `https://new-lab.0trust.dev/sase-data-secops` · **API:** `/api/sase-data-secops/*`
+- **Repo:** `c2pig/0trust-sase-data-secops` · **Route:** `https://lab.0trust.dev/sase-data-secops` · **API:** `/api/sase-data-secops/*`
 - **Consolidates:** Legacy Lab 5 (`sase-tunnel`) + Lab 6 (`secops-soar`) + Lab 7 (`data-byok`). Legacy repos and `lab.0trust.dev/*` routes are untouched.
 - **Diagram:** [`diagrams/sase_data_secops_architecture.svg`](diagrams/sase_data_secops_architecture.svg) · Global spec: `0trust.dev/docs/WORKBENCHES_2_3_4_ARCHITECTURE.md` §3.
 

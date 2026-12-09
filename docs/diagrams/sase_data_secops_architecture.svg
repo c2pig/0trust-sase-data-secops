@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" font-family="Inter, system-ui, -apple-system, sans-serif">
   <rect width="1180" height="860" fill="#f8fafc" />
   <text x="36" y="40" fill="#0f172a" font-size="20" font-weight="700">SASE, Data Security &amp; SecOps SOAR — Workbench 4 Architecture (&lt; $10/mo)</text>
-  <text x="36" y="62" fill="#64748b" font-size="12.5">Route: new-lab.0trust.dev/sase-data-secops · Repo: c2pig/0trust-sase-data-secops · Cloud Run zerotrust-lab-sase-data-secops (min_instance_count = 0)</text>
+  <text x="36" y="62" fill="#64748b" font-size="12.5">Route: lab.0trust.dev/sase-data-secops · Repo: c2pig/0trust-sase-data-secops · Cloud Run zerotrust-lab-sase-data-secops (min_instance_count = 0)</text>
 
   <rect x="36" y="82" width="1108" height="58" rx="8" fill="#0f172a" />
   <text x="56" y="106" fill="#ffffff" font-size="13" font-weight="700">Plane 1 · Edge Zero Trust Front Door: Cloudflare Access (Okta 12h) → 0trust-lab-router → Cloudflare Pages SPA (Split View)</text>

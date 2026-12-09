@@ -22,7 +22,7 @@ function pagesCaller(sid: string): Caller {
   const kv = new MemoryKvAdapter({ labSlug: 'sase-data-secops' });
   return (method, path, body) =>
     pagesOnRequest({
-      request: new Request(`https://new-lab.0trust.dev${P}${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Session-Id': sid }, body: body ? JSON.stringify({ session_id: sid, ...body }) : undefined }),
+      request: new Request(`https://lab.0trust.dev${P}${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Session-Id': sid }, body: body ? JSON.stringify({ session_id: sid, ...body }) : undefined }),
       env: { ENVIRONMENT: 'development', LAB_SLUG: 'sase-data-secops', STATE_KV: kv }
     });
 }

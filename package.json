@@ -12,7 +12,8 @@
     "build": "npm run typecheck && vite build && npm run build:server",
     "build:server": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist-server/index.mjs",
     "test": "node --test tests/*.test.ts",
-    "preview": "vite preview --host 0.0.0.0 --port 4187"
+    "preview": "vite preview --host 0.0.0.0 --port 4187",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@c2pig/lab-contracts": "^0.1.0",
@@ -31,6 +32,7 @@
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "@playwright/test": "^1.49.0"
   }
 }

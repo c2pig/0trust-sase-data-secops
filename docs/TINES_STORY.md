@@ -1,7 +1,8 @@
 # Tines Free story for SOAR containment
 
 The lab POSTs a JSON `StoryPayload` (`services/soar/tines.ts`) to the story's webhook, signed with
-`x-0trust-signature: sha256=<hex HMAC-SHA256 of the raw body>`. Any failure, a non-Tines URL or a 4 s timeout falls back to the local playbook.
+`x-0trust-signature: sha256=<hex HMAC-SHA256 of the raw body>`. Any failure, a URL outside `*.tines.com` / `*.3b.run` or a 4 s timeout falls back to the local playbook.
+A Tines 3B workflow works too: verify and sign with two "3B secrets service" HMAC connectors.
 
 ## Build the story (Tines Free)
 1. Webhook action: path secret = the URL stored by `scripts/set-tines-secrets.sh`. Add a credential `0trust_hmac` with the same HMAC secret.

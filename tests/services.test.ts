@@ -182,6 +182,8 @@ describe('Tines SOAR webhook', () => {
   it('falls back locally when unset, non-Tines, failing or slower than 4s', async () => {
     assert.equal((await dispatchTinesStory({}, payload)).fallbackReason, 'TINES_WEBHOOK_URL_UNSET');
     assert.equal((await dispatchTinesStory({ TINES_WEBHOOK_URL: 'https://evil.example/x' }, payload)).fallbackReason, 'TINES_WEBHOOK_URL_NOT_TINES');
+    const ok = (async () => new Response('{}')) as typeof fetch;
+    assert.equal((await dispatchTinesStory({ TINES_WEBHOOK_URL: 'https://wf--tenant.3b.run/webhook' }, payload, ok)).mode, 'tines-live');
     const err500 = (async () => new Response('x', { status: 500 })) as typeof fetch;
     assert.equal((await dispatchTinesStory({ TINES_WEBHOOK_URL: 'https://t.tines.com/w' }, payload, err500)).fallbackReason, 'TINES_HTTP_500');
     const slow = ((_u: RequestInfo | URL, init?: RequestInit) =>

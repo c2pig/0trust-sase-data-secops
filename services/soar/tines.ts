@@ -47,7 +47,7 @@ const localGuid = () => `local-${crypto.randomUUID()}`;
 export async function dispatchTinesStory(env: SoarEnv, payload: StoryPayload, fetchImpl: typeof fetch = fetch): Promise<TinesDispatch> {
   const url = env.TINES_WEBHOOK_URL?.trim();
   if (!url) return { mode: 'local-soar-fallback', storyRunGuid: localGuid(), callbackVerified: false, fallbackReason: 'TINES_WEBHOOK_URL_UNSET' };
-  if (!/^https:\/\/[a-z0-9-]+\.tines\.com\//i.test(url)) {
+  if (!/^https:\/\/[a-z0-9-]+\.(tines\.com|3b\.run)\//i.test(url)) {
     return { mode: 'local-soar-fallback', storyRunGuid: localGuid(), callbackVerified: false, fallbackReason: 'TINES_WEBHOOK_URL_NOT_TINES' };
   }
   const body = JSON.stringify(payload);

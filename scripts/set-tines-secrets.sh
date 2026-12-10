@@ -16,7 +16,7 @@ URL_SECRET="sds-tines-webhook-url"
 HMAC_SECRET="sds-tines-hmac-secret"
 
 read -r -s -p "Tines story webhook URL (hidden): " TINES_URL; echo
-case "$TINES_URL" in https://*.tines.com/*) ;; *) echo "expected https://<tenant>.tines.com/webhook/..." >&2; exit 2;; esac
+case "$TINES_URL" in https://*.tines.com/*|https://*.3b.run/*) ;; *) echo "expected https://<tenant>.tines.com/... or https://<workflow>--<tenant>.3b.run/..." >&2; exit 2;; esac
 read -r -s -p "HMAC secret shared with the story (blank = generate one): " HMAC; echo
 [ -n "$HMAC" ] || { HMAC="$(openssl rand -hex 32)"; GENERATED=1; }
 

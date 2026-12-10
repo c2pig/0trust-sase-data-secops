@@ -43,6 +43,8 @@ export interface OpsPaneProps {
   onReadTenants: () => void;
   onTyler: (id: TylerActionId) => void;
   onActor: (id: ActorActionId) => void;
+  /** Clears the result banner when the persona or device changes, so a previous persona's result is never shown over the next one. */
+  onClearLast?: () => void;
 }
 
 const GROUPS: Array<{ id: OpsGroup; label: string }> = [
@@ -52,6 +54,8 @@ const GROUPS: Array<{ id: OpsGroup; label: string }> = [
 ];
 
 const tone = (s: number) => (s >= 400 ? 'blocked' : 'allowed');
+/** A control stopped the action even when the transport status is 200 (for example a sinkholed DNS answer). */
+const isBlocked = (r: { httpStatus: number; outcomeCode: string }) => r.httpStatus >= 400 || /NXDOMAIN|BLOCK|DENIED|SINKHOLE|SHRED/i.test(r.outcomeCode);
 
 /** LEFT PANE (Op/Eng Task Screen): ordinary work plus the external actor's attempts. No security controls here. */
 export const OpsPane: React.FC<OpsPaneProps> = (p) => {
@@ -75,21 +79,26 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
         </div>
         <div className="sds-persona-tabs">
           {GROUPS.map((g) => (
-            <button key={g.id} type="button" className={`sds-chip-btn ${group === g.id ? 'is-active' : ''}`} onClick={() => setGroup(g.id)}>{g.label}</button>
+            <button key={g.id} type="button" className={`sds-chip-btn ${group === g.id ? 'is-active' : ''}`} onClick={() => { setGroup(g.id); p.onClearLast?.(); }}>{g.label}</button>
           ))}
         </div>
       </header>
 
       <div className="sds-pane-body">
-        {p.last && (
-          <div className={`sds-card ${p.last.httpStatus >= 400 ? 'is-bad' : 'is-good'}`} role="status">
-            <div className="sds-row">
-              <StatusBadge tone={tone(p.last.httpStatus)} mono>HTTP {p.last.httpStatus} · {p.last.outcomeCode}</StatusBadge>
-              <span className="sds-muted">{p.last.label}</span>
+        {/* Fixed-height slot: the banner appears and disappears without moving the buttons below it. */}
+        <div style={{ minHeight: 76 }}>
+          {p.last ? (
+            <div className={`sds-card ${isBlocked(p.last) ? 'is-bad' : 'is-good'}`} role="status">
+              <div className="sds-row">
+                <StatusBadge tone={isBlocked(p.last) ? 'blocked' : 'allowed'} mono>{isBlocked(p.last) ? 'Blocked' : 'Allowed'} · HTTP {p.last.httpStatus} · {p.last.outcomeCode}</StatusBadge>
+                <span className="sds-muted">{p.last.label}</span>
+              </div>
+              {p.last.message && <div className="sds-muted">{p.last.message}</div>}
             </div>
-            {p.last.message && <div className="sds-muted">{p.last.message}</div>}
-          </div>
-        )}
+          ) : (
+            <div className="sds-muted" role="status">Results of your actions appear here.</div>
+          )}
+        </div>
 
         {group === 'sase' && (
           <div className="sds-list">
@@ -97,7 +106,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               <div className="sds-title">Which laptop is Samira using?</div>
               <div className="sds-row">
                 {(Object.keys(DEVICES) as DeviceId[]).map((id) => (
-                  <button key={id} type="button" className={`sds-chip-btn ${device === id ? 'is-active' : ''}`} onClick={() => setDevice(id)}>{DEVICES[id].label}</button>
+                  <button key={id} type="button" className={`sds-chip-btn ${device === id ? 'is-active' : ''}`} onClick={() => { setDevice(id); p.onClearLast?.(); }}>{DEVICES[id].label}</button>
                 ))}
               </div>
               <div className="sds-muted sds-mono">

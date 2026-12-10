@@ -160,6 +160,7 @@ export const SdsPage: React.FC = () => {
           {showOps && (
             <div className={mobileSeat === 'ops' ? '' : 'hidden-mobile'}>
               <OpsPane
+                onClearLast={() => setLast(null)}
                 state={state} busy={busy} last={last} biRows={biRows} tenantReads={tenantReads}
                 onAccess={(device: DeviceId) => op(`Samira → erp.fincore.internal (${device})`, '/sase/access', { device })}
                 onDirectOrigin={() => op('Samira → origin URL (no tunnel)', '/sase/origin-direct', {})}

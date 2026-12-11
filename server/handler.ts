@@ -1,3 +1,4 @@
+import { useRealDlp } from '../services/dlp/dlp.ts';
 import { parseHardenedJsonRequest, parseOrCreateTraceparent, sanitizeSessionId, type BaseCloudRunEnv, type StateStore } from '@c2pig/lab-runtime';
 import { buildDecisionEvent, emitDecisionEvent } from '../services/telemetry/decisionEvent.ts';
 import {
@@ -62,6 +63,14 @@ export async function handleSdsRequest(request: Request, env: SdsRuntimeEnv, mak
     const state = await loadSessionState(kv, sid, deps);
     await saveSessionState(kv, state);
     return Response.json(state, { headers: NO_STORE });
+  }
+  // Operator view: which parts run for real and which run on doubles. Modes only, never key material, URLs or secrets.
+  if (path === '/status' && method === 'GET') {
+    const signer = await deps.signer.getMode();
+    const dlp = useRealDlp(env) ? 'gcp-cloud-dlp' : 'deterministic-sandbox';
+    const soar = env.TINES_WEBHOOK_URL?.trim() && env.TINES_HMAC_SECRET?.trim() ? 'tines-configured' : 'local-soar-fallback';
+    const revision = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.K_REVISION ?? 'local';
+    return Response.json({ lab: 'sase-data-secops', revision, signer, dlp, soar, allReal: signer === 'gcp-cloud-kms' && dlp === 'gcp-cloud-dlp' && soar === 'tines-configured' }, { headers: NO_STORE });
   }
   if (path === '/sigma/rules' && method === 'GET') return Response.json(SIGMA_RULES, { headers: NO_STORE });
 

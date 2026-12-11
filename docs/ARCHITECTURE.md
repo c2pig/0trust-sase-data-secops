@@ -68,3 +68,7 @@ Cost: two SOFTWARE KMS keys (~$0.12/mo) plus per-operation KMS charges, Cloud DL
 ## Decision events (telemetry)
 
 On Cloud Run the handler writes one `afi.event/v1` JSON line to stdout per decision reply (`services/telemetry/decisionEvent.ts`) with ids, reason code, decision and HTTP status only (no DLP quotes, no payloads). The platform log sink routes these to the BigQuery `telemetry` dataset and Grafana reads the same body. It is operational telemetry, not audit evidence.
+
+## Operator status route
+
+`GET /api/sase-data-secops/status` reports which parts run for real: `signer` (gcp-cloud-kms or the sandbox), `dlp` (gcp-cloud-dlp or the deterministic sandbox), `soar` (tines-configured or local-soar-fallback), the Cloud Run `revision` and `allReal`. It returns modes only, never URLs, key material or secrets, so a silent fallback is visible without a mission run.

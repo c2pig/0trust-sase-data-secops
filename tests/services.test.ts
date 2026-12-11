@@ -120,6 +120,7 @@ describe('BYOK vault (Cloud KMS root + WebCrypto envelope)', () => {
 
   it('ShredSigner clears cached init on failure and throws when KMS_FAIL_CLOSED=true', async () => {
     let fail = true;
+    const realFetch = globalThis.fetch;
     const { publicKey } = await import('node:crypto').then((m) => m.generateKeyPairSync('ec', { namedCurve: 'P-256' }));
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = String(input instanceof Request ? input.url : input);
@@ -130,10 +131,17 @@ describe('BYOK vault (Cloud KMS root + WebCrypto envelope)', () => {
       }
       return new Response('nope', { status: 404 });
     }) as typeof fetch;
-    const s = new ShredSigner({ GCP_KMS_SIGN_KEY_VERSION: REAL.GCP_KMS_SIGN_KEY_VERSION, KMS_FAIL_CLOSED: 'true' });
-    await assert.rejects(() => s.getMode(), /KMS_INIT_FAILED:sase-data-secops:GCP_KMS_HTTP_500/);
-    fail = false;
-    assert.equal(await s.getMode(), 'gcp-cloud-kms');
+    try {
+      const s = new ShredSigner({
+        GCP_KMS_SIGN_KEY_VERSION: 'projects/proj-x/locations/global/keyRings/r/cryptoKeys/k/cryptoKeyVersions/1',
+        KMS_FAIL_CLOSED: 'true'
+      });
+      await assert.rejects(() => s.getMode(), /KMS_INIT_FAILED:sase-data-secops:GCP_KMS_HTTP_500/);
+      fail = false;
+      assert.equal(await s.getMode(), 'gcp-cloud-kms');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
 

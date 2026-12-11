@@ -174,6 +174,17 @@ describe('Workbench 4 · M1–M4 Dual-Assertion E2E', () => {
     assert.ok(puts.some((p) => p.key === 'lab:sase-data-secops:sess_ttl' && p.ttl === SESSION_TTL_SECONDS && SESSION_TTL_SECONDS === 3600));
   });
 
+  it('GET /status reports signer, DLP and SOAR modes without URLs or secrets', async () => {
+    const res = await cloudRunCaller('sess_status')('GET', '/status');
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as Record<string, unknown>;
+    assert.equal(body.lab, 'sase-data-secops');
+    assert.equal(body.dlp, 'deterministic-sandbox');
+    assert.equal(body.soar, 'local-soar-fallback');
+    assert.equal(body.allReal, false);
+    assert.doesNotMatch(JSON.stringify(body), /https?:|hmac|BEGIN/i);
+  });
+
   it('rejects unknown inputs and unsigned SOAR callbacks', async () => {
     const call = cloudRunCaller('sess_bad');
     assert.equal((await call('POST', '/sase/access', { device: 'tablet' })).status, 400);

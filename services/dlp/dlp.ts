@@ -11,6 +11,8 @@ export interface DlpEnv extends GcpAuthEnv {
   LAB_ROUTER_SECRET?: string;
   /** "true" = deterministic offline DLP double (CI / Pages fallback / no GCP). */
   DLP_SANDBOX_FALLBACK?: string;
+  /** "true" fails closed instead of falling back to deterministic sandbox DLP on errors. */
+  DLP_FAIL_CLOSED?: string;
 }
 
 /** Custom regex infoType (real Cloud DLP customInfoTypes) + built-in AWS_CREDENTIALS detector. */
@@ -88,6 +90,7 @@ export async function inspectText(env: DlpEnv, text: string): Promise<InspectRes
       return { findings, mode: 'gcp-cloud-dlp', raw: { findingCount: findings.length, infoTypes: findings.map((f) => f.infoType) } };
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'unknown';
+      if (env.DLP_FAIL_CLOSED === 'true') throw new Error(`DLP_INSPECT_FAIL_CLOSED:${reason}`);
       console.warn('[dlp] content.inspect failed, using deterministic sandbox:', reason);
       return { findings: sandboxInspect(text).map((f) => ({ ...f, quote: mask(f.quote) })), mode: 'deterministic-sandbox', fallbackReason: reason };
     }
@@ -95,6 +98,8 @@ export async function inspectText(env: DlpEnv, text: string): Promise<InspectRes
   return { findings: sandboxInspect(text).map((f) => ({ ...f, quote: mask(f.quote) })), mode: 'deterministic-sandbox' };
 }
 
+// H7: Derived via domain-separated HKDF from LAB_ROUTER_SECRET when DLP_TOKEN_KEY_SEED is unset;
+// tokenized data is purely synthetic and avoids provisioning an extra Secret Manager secret version.
 async function tokenKeyBytes(env: DlpEnv): Promise<Uint8Array<ArrayBuffer>> {
   const seed = env.DLP_TOKEN_KEY_SEED || env.LAB_ROUTER_SECRET || '0trust-sds-sandbox-token-seed';
   return hkdfBytes(seed, '0trust-sase-data-secops', 'dlp-crypto-deterministic-token-key-v1');
@@ -158,6 +163,7 @@ export async function deidentifyPii(env: DlpEnv, record: Pick<KycRecordInput, Pi
       return { tokens, mode: 'gcp-cloud-dlp' };
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'unknown';
+      if (env.DLP_FAIL_CLOSED === 'true') throw new Error(`DLP_DEIDENTIFY_FAIL_CLOSED:${reason}`);
       console.warn('[dlp] content.deidentify failed, using deterministic sandbox:', reason);
       return { tokens: await sandboxTokens(env, record), mode: 'deterministic-sandbox', fallbackReason: reason };
     }

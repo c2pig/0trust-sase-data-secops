@@ -199,4 +199,24 @@ describe('Workbench 4 · M1–M4 Dual-Assertion E2E', () => {
     assert.deepEqual(rules.map((r) => r.id).sort(), ['CANARY_ACCESS', 'CREDENTIAL_STUFFING', 'IMPOSSIBLE_TRAVEL']);
     assert.match(rules.find((r) => r.id === 'IMPOSSIBLE_TRAVEL')!.yaml, /type: value_count/);
   });
+
+  it('GET /state does not persist to KV and production Pages fallback checks X-Lab-Router-Secret', async () => {
+    const kv = new MemoryKvAdapter({ labSlug: 'sase-data-secops' });
+    const res = await cloudRunCaller('sess_ro', kv)('GET', '/state');
+    assert.equal(res.status, 200);
+    assert.equal(await kv.get(buildKvKey('sess_ro')), null);
+
+    const denied = await pagesOnRequest({
+      request: new Request(`https://lab.0trust.dev${P}/state?session=sess_ro`),
+      env: { ENVIRONMENT: 'production', LAB_SLUG: 'sase-data-secops', LAB_ROUTER_SECRET: 'secret-123', STATE_KV: kv }
+    });
+    assert.equal(denied.status, 403);
+    assert.deepEqual(await denied.json(), { error: 'FORBIDDEN_DIRECT_ORIGIN' });
+
+    const allowed = await pagesOnRequest({
+      request: new Request(`https://lab.0trust.dev${P}/state?session=sess_ro`, { headers: { 'x-lab-router-secret': 'secret-123' } }),
+      env: { ENVIRONMENT: 'production', LAB_SLUG: 'sase-data-secops', LAB_ROUTER_SECRET: 'secret-123', STATE_KV: kv }
+    });
+    assert.equal(allowed.status, 200);
+  });
 });

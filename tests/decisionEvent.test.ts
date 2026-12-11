@@ -21,3 +21,19 @@ test('emits one JSON line only on Cloud Run and carries no extra fields', () => 
   assert.equal(parsed.afi_event.schema, 'afi.event/v1');
   assert.equal(parsed.afi_event.decision, 'allow');
 });
+
+test('exports one OTLP log to Grafana when configured, never throws when the export fails', async () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const e = buildDecisionEvent({ ...base, httpStatus: 409, outcomeCode: 'X' });
+  await emitDecisionEvent(e, { K_SERVICE: 'x', OTLP_ENDPOINT: 'https://otlp.example/otlp/', OTLP_AUTH_HEADER: 'Basic abc' }, () => {}, (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response('{}'); }) as unknown as typeof fetch);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://otlp.example/otlp/v1/logs');
+  const body = JSON.parse(String(calls[0].init.body));
+  const rec = body.resourceLogs[0].scopeLogs[0].logRecords[0];
+  assert.equal(JSON.parse(rec.body.stringValue).schema, 'afi.event/v1');
+  assert.equal((calls[0].init.headers as Record<string, string>).Authorization, 'Basic abc');
+  await emitDecisionEvent(e, { K_SERVICE: 'x', OTLP_ENDPOINT: 'https://otlp.example/otlp' }, () => {}, (async () => { throw new Error('boom'); }) as unknown as typeof fetch);
+  const none: string[] = [];
+  await emitDecisionEvent(e, { K_SERVICE: 'x' }, (l) => none.push(l), (async () => { throw new Error('should not be called'); }) as unknown as typeof fetch);
+  assert.equal(none.length, 1);
+});

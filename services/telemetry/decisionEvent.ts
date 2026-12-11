@@ -43,8 +43,43 @@ export function buildDecisionEvent(input: { type: string; system: string; action
   };
 }
 
-export function emitDecisionEvent(e: DecisionEvent, env: { K_SERVICE?: string }, log: (line: string) => void = (l) => console.log(l)): void {
+export interface EmitEnv { K_SERVICE?: string; OTLP_ENDPOINT?: string; OTLP_AUTH_HEADER?: string; OTLP_FLUSH_TIMEOUT_MS?: string; OTEL_SERVICE_NAME?: string }
+
+/** Best-effort OTLP log export to Grafana. Never throws, bounded by a timeout, and never evidence (the same line also goes to stdout). */
+export async function exportDecisionEvent(e: DecisionEvent, env: EmitEnv, fetchImpl: typeof fetch = fetch): Promise<void> {
+  const endpoint = env.OTLP_ENDPOINT?.trim();
+  if (!endpoint) return;
+  const sev = e.severity === 'critical' ? [21, 'FATAL'] : e.severity === 'warn' ? [13, 'WARN'] : [9, 'INFO'];
+  const t = `${Date.parse(e.at)}000000`;
+  const str = (key: string, v: string) => ({ key, value: { stringValue: v } });
+  const payload = {
+    resourceLogs: [{
+      resource: { attributes: [str('service.name', env.OTEL_SERVICE_NAME || `zerotrust-lab-${e.lab}`), str('0trust.lab', e.lab), str('0trust.layer', 'engine')] },
+      scopeLogs: [{
+        scope: { name: '0trust.decision', version: '1.0.0' },
+        logRecords: [{
+          timeUnixNano: t, observedTimeUnixNano: t, severityNumber: sev[0], severityText: sev[1], traceId: e.trace_id,
+          body: { stringValue: JSON.stringify(e) },
+          attributes: [str('event.name', 'afi.decision'), str('0trust.decision', e.decision), str('0trust.reason_code', e.reason_code), str('0trust.system', e.system), str('0trust.severity', e.severity)]
+        }]
+      }]
+    }]
+  };
+  const ms = Number(env.OTLP_FLUSH_TIMEOUT_MS ?? 2500);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), Number.isFinite(ms) && ms > 0 ? ms : 2500);
+  try {
+    await fetchImpl(`${endpoint.replace(/\/$/, '')}/v1/logs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(env.OTLP_AUTH_HEADER ? { Authorization: env.OTLP_AUTH_HEADER } : {}) },
+      body: JSON.stringify(payload), signal: ctl.signal
+    });
+  } catch { /* dropped: telemetry never fails a request */ } finally { clearTimeout(timer); }
+}
+
+export async function emitDecisionEvent(e: DecisionEvent, env: EmitEnv, log: (line: string) => void = (l) => console.log(l), fetchImpl: typeof fetch = fetch): Promise<void> {
   if (!env.K_SERVICE) return; // Cloud Run only; tests inject a logger through the env guard.
   const severity = e.severity === 'critical' ? 'CRITICAL' : e.severity === 'warn' ? 'WARNING' : 'INFO';
   log(JSON.stringify({ severity, message: `afi.event ${e.type} ${e.reason_code}`, afi_event: e }));
+  await exportDecisionEvent(e, env, fetchImpl);
 }

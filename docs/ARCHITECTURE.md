@@ -55,7 +55,7 @@ Only synthetic identities (`*@fincore.example`) are sent to Tines; no visitor id
 1. **M1** BYOD `403` + `shadow-llm-upload.example` `NXDOMAIN` **and** managed WARP laptop `200` + `api.github.com` `NOERROR`.
 2. **M2** Raw `AKIA…` key `403` **and** clean KYC `200` with `tok_*` only in the BI / LLM dataset.
 3. **M3** With per-tenant KEKs, shredding `tenant-apac-01` returns `410 CRYPTO_SHREDDED_KEY_REVOKED` **and** `tenant-emea-99` / `tenant-amer-42` stay `200`. With the default shared KEK the same shred takes all three tenants down.
-4. **M4** Impossible travel / credential stuffing raises a Sigma notable, the Tines story runs `CAEP_SESSION_REVOKE` + `WAF_ASN_BLOCK`, **and** Tyler's Tokyo session stays `200`.
+4. **M4** Impossible travel / credential stuffing raises a Sigma notable, the Tines story runs `CAEP_SESSION_REVOKE` + `WAF_ASN_BLOCK` (one block for each network the revoked sessions came from), **and** Tyler's Tokyo session stays `200`.
 
 Strict role separation: the right pane has no attack or inject buttons and no `driver.js` tours. Every signal comes from the left pane; the right pane configures policy and responds.
 

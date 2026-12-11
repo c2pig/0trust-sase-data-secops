@@ -10,6 +10,7 @@ import {
   type SigmaRuleId
 } from '../../contracts/sdsContract.ts';
 import type { ForensicItem } from './ForensicDrawer.tsx';
+import type { PolicyPatch } from '../../guided/sdsMissions.ts';
 
 export type ControlPlaneTab = 'cf1' | 'vault' | 'soc' | 'activity';
 export interface SigmaRuleView {
@@ -18,12 +19,7 @@ export interface SigmaRuleView {
   level: string;
   yaml: string;
 }
-export interface PolicyPatch {
-  sase?: Partial<SdsSessionState['policies']['sase']>;
-  data?: Partial<SdsSessionState['policies']['data']>;
-  detection?: { enabled: Partial<Record<SigmaRuleId, boolean>> };
-}
-
+export type { PolicyPatch };
 export interface ControlPlaneProps {
   state: SdsSessionState;
   secName: string | null;
@@ -47,8 +43,8 @@ const TABS: Array<[ControlPlaneTab, string]> = [
 const tone = (s: number) => (s >= 400 ? 'blocked' : 'allowed');
 const time = (iso: string) => new Date(iso).toLocaleTimeString();
 
-const Toggle: React.FC<{ checked: boolean; disabled: boolean; onChange: (v: boolean) => void; title: string; code: string; detail: string }> = ({ checked, disabled, onChange, title, code, detail }) => (
-  <label className="sds-policy-row">
+const Toggle: React.FC<{ checked: boolean; disabled: boolean; onChange: (v: boolean) => void; title: string; code: string; detail: string; focus: string }> = ({ checked, disabled, onChange, title, code, detail, focus }) => (
+  <label className="sds-policy-row" data-focus={focus}>
     <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     <span>
       <span className="sds-title">{title}</span> <span className="sds-mono">{code}</span>
@@ -87,11 +83,11 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
           <div className="sds-list">
             <div className="sds-card">
               <div className="sds-title">Access · application erp.fincore.internal</div>
-              <Toggle checked={p.sase.requireDevicePosture} disabled={busy} onChange={(v) => onPolicy({ sase: { requireDevicePosture: v } })} title="Require device posture" code="warp && disk_encryption && os >= min && managed" detail="Unmanaged devices are denied before a tunnel token is minted, so the private origin is never reached." />
+              <Toggle focus="policy:requireDevicePosture" checked={p.sase.requireDevicePosture} disabled={busy} onChange={(v) => onPolicy({ sase: { requireDevicePosture: v } })} title="Require device posture" code="warp && disk_encryption && os >= min && managed" detail="Unmanaged devices are denied before a tunnel token is minted, so the private origin is never reached." />
             </div>
             <div className="sds-card">
               <div className="sds-title">Gateway · DNS policies</div>
-              <Toggle checked={p.sase.sinkholeShadowAi} disabled={busy} onChange={(v) => onPolicy({ sase: { sinkholeShadowAi: v } })} title="Block category: Unapproved AI / Data Upload" code="dns.content_category in {AI_UPLOAD} → block (0.0.0.0)" detail="Shadow-AI upload domains resolve to the sinkhole. Approved developer tools keep resolving." />
+              <Toggle focus="policy:sinkholeShadowAi" checked={p.sase.sinkholeShadowAi} disabled={busy} onChange={(v) => onPolicy({ sase: { sinkholeShadowAi: v } })} title="Block category: Unapproved AI / Data Upload" code="dns.content_category in {AI_UPLOAD} → block (0.0.0.0)" detail="Shadow-AI upload domains resolve to the sinkhole. Approved developer tools keep resolving." />
             </div>
             <div className="sds-card">
               <div className="sds-title">Access logs</div>
@@ -122,8 +118,8 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
           <div className="sds-list">
             <div className="sds-card">
               <div className="sds-title">Sensitive Data Protection (Cloud DLP)</div>
-              <Toggle checked={p.data.inspectSecrets} disabled={busy} onChange={(v) => onPolicy({ data: { inspectSecrets: v } })} title="Inspect intake for credentials" code="content.inspect · AWS_CREDENTIALS + AWS_ACCESS_KEY_ID" detail="Blocks submissions that carry secrets (403) and quarantines existing BI rows that match." />
-              <Toggle checked={p.data.deidentifyPii} disabled={busy} onChange={(v) => onPolicy({ data: { deidentifyPii: v } })} title="Tokenize PII before BI / LLM" code="content.deidentify · CRYPTO_DETERMINISTIC (KMS-wrapped) → tok_*" detail="Deterministic tokens keep joins working for analytics without exposing raw values. Existing rows are re-tokenized." />
+              <Toggle focus="policy:inspectSecrets" checked={p.data.inspectSecrets} disabled={busy} onChange={(v) => onPolicy({ data: { inspectSecrets: v } })} title="Inspect intake for credentials" code="content.inspect · AWS_CREDENTIALS + AWS_ACCESS_KEY_ID" detail="Blocks submissions that carry secrets (403) and quarantines existing BI rows that match." />
+              <Toggle focus="policy:deidentifyPii" checked={p.data.deidentifyPii} disabled={busy} onChange={(v) => onPolicy({ data: { deidentifyPii: v } })} title="Tokenize PII before BI / LLM" code="content.deidentify · CRYPTO_DETERMINISTIC (KMS-wrapped) → tok_*" detail="Deterministic tokens keep joins working for analytics without exposing raw values. Existing rows are re-tokenized." />
             </div>
             <div className="sds-card">
               <div className="sds-row">
@@ -132,7 +128,7 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
               </div>
               <div className="sds-muted">Cloud KMS root key → {state.vault.keyScope === 'per-tenant-kek' ? 'one AES-KW KEK per tenant' : 'one shared platform KEK'} → per-record AES-GCM-256 DEKs</div>
               <div className="sds-row">
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onKeyScope('per-tenant-kek')}>Re-key: one KEK per tenant</button>
+                <button type="button" className="btn btn-secondary" data-focus="op:rekey-per-tenant" disabled={busy} onClick={() => onKeyScope('per-tenant-kek')}>Re-key: one KEK per tenant</button>
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onKeyScope('shared-platform-kek')}>Re-key: shared platform KEK</button>
               </div>
               <table className="sds-table">
@@ -159,7 +155,7 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
                   <div className="sds-row">
                     <span className="sds-mono">{e.tenantId} · {time(e.at)}</span>
                     {e.status === 'PENDING_DPO' ? (
-                      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onShred(e.id)}>Execute crypto-shred</button>
+                      <button type="button" className="btn btn-primary" data-focus={`op:shred:${e.tenantId}`} disabled={busy} onClick={() => onShred(e.id)}>Execute crypto-shred</button>
                     ) : (
                       <button type="button" className="sds-chip-btn" onClick={() => onInspect({ title: `Crypto-shred certificate · ${e.tenantId}`, httpStatus: 200, outcomeCode: e.certificate!.tenantsAffected.length > 1 ? 'SHRED_BLAST_RADIUS' : 'SHRED_SURGICAL', subtitle: `${e.certificate!.signer} · ${e.certificate!.kid}`, sections: [{ title: 'Certificate', value: e.certificate }, { title: 'Signed JWS (ES256)', value: e.certificate!.jws }] })}>
                         Shredded · {e.certificate?.tenantsAffected.length} tenant(s) · certificate
@@ -189,7 +185,7 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
               <div className="sds-title"><Radar size={14} /> Correlation searches (Sigma)</div>
               {rules.map((r) => (
                 <div key={r.id}>
-                  <Toggle checked={p.detection.enabled[r.id]} disabled={busy} onChange={(v) => onPolicy({ detection: { enabled: { [r.id]: v } } })} title={r.title} code={`${r.id} · ${r.level}`} detail="" />
+                  <Toggle focus={`policy:${r.id}`} checked={p.detection.enabled[r.id]} disabled={busy} onChange={(v) => onPolicy({ detection: { enabled: { [r.id]: v } } })} title={r.title} code={`${r.id} · ${r.level}`} detail="" />
                   <details><summary className="sds-muted">Sigma rule</summary><pre className="sds-diff">{r.yaml}</pre></details>
                 </div>
               ))}
@@ -205,7 +201,7 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
                   </div>
                   <div className="sds-muted sds-mono">{a.user} · {a.src_asn} · sessions {a.session_refs.join(', ') || 'n/a'}</div>
                   {a.status === 'NEW' && (
-                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onRunStory(a.id)}>
+                    <button type="button" className="btn btn-primary" data-focus="op:story" disabled={busy} onClick={() => onRunStory(a.id)}>
                       <Workflow size={12} /> Run Tines story: CAEP logout + WAF ASN block
                     </button>
                   )}

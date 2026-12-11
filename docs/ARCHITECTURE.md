@@ -72,3 +72,7 @@ On Cloud Run the handler writes one `afi.event/v1` JSON line to stdout per decis
 ## Operator status route
 
 `GET /api/sase-data-secops/status` reports which parts run for real: `signer` (gcp-cloud-kms or the sandbox), `dlp` (gcp-cloud-dlp or the deterministic sandbox), `soar` (tines-configured or local-soar-fallback), the Cloud Run `revision` and `allReal`. It returns modes only, never URLs, key material or secrets, so a silent fallback is visible without a mission run.
+
+## Lab modes (UI only)
+
+The page has a **Guided | Free-style** switch (remembered in the browser, Guided by default). Guided shows one mission at a time with a "do this next" button that calls the same `/api/sase-data-secops/*` routes as Free-style, and resets the session before each mission. Free-style keeps the split console with compact mission cards whose earned steps stay ticked. The containment step is explicit: the SOC runs the Tines story on the notable, then the attacker and Tyler are tested. A page-level `driver.js` orientation opens once per browser and replays from the Lab Tour button; it has no step inside the Sec Role Control Plane. No API, policy or trust boundary changed.

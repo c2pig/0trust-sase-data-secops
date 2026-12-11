@@ -19,8 +19,12 @@ import {
 } from '../contracts/sdsContract.ts';
 import { ControlPlane, type ControlPlaneTab, type PolicyPatch, type SigmaRuleView } from '../components/sds/ControlPlane.tsx';
 import { ForensicDrawer, type ForensicItem } from '../components/sds/ForensicDrawer.tsx';
-import { MissionBar } from '../components/sds/MissionBar.tsx';
-import { OpsPane, type LastResult } from '../components/sds/OpsPane.tsx';
+import { OpsPane, type LastResult, type OpsGroup } from '../components/sds/OpsPane.tsx';
+import { GuidedMode } from '../guided/shell/GuidedMode.tsx';
+import { GuidedLocatedBanner, GuidedMissionCards, GuidedModeSwitch } from '../guided/shell/GuidedChrome.tsx';
+import { useGuidedFlow } from '../guided/shell/useGuidedFlow.ts';
+import { startSdsTour } from '../guided/sdsTour.ts';
+import { SDS_MISSIONS, type SdsStep } from '../guided/sdsMissions.ts';
 
 type ViewMode = 'split' | 'ops' | 'control-plane';
 type MobileSeat = 'ops' | 'sec';
@@ -29,6 +33,16 @@ const EMPTY_TRACE = '00-00000000000000000000000000000000-0000000000000000-01';
 
 function freshSessionId(): string {
   return `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** One plain sentence for the access and DNS verdicts, which carry detail in `entry` rather than `message`. */
+function entryText(entry: Record<string, unknown> | undefined): string {
+  if (!entry) return '';
+  const failures = entry.postureFailures as string[] | undefined;
+  if (failures?.length) return `Device posture failed: ${failures.map((f) => f.toLowerCase().replace(/_/g, ' ')).join(', ')}.`;
+  if (typeof entry.answer === 'string' && typeof entry.query === 'string') return `${entry.query} resolved to ${entry.answer} (${String(entry.category ?? 'no category')}).`;
+  if (typeof entry.host === 'string') return `Access to ${entry.host} granted through the tunnel.`;
+  return '';
 }
 
 function emptyState(sessionId: string): SdsSessionState {
@@ -47,6 +61,8 @@ export const SdsPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [mobileSeat, setMobileSeat] = useState<MobileSeat>('ops');
   const [tab, setTab] = useState<ControlPlaneTab>('cf1');
+  const [group, setGroup] = useState<OpsGroup>('sase');
+  const [device, setDevice] = useState<DeviceId>('managed-warp');
   const [last, setLast] = useState<LastResult | null>(null);
   const [biRows, setBiRows] = useState<Array<Record<string, string>> | null>(null);
   const [tenantReads, setTenantReads] = useState<TenantReadResult[] | null>(null);
@@ -113,13 +129,88 @@ export const SdsPage: React.FC = () => {
     })();
   const sec = (path: string, body: Record<string, unknown>) => guarded(async () => { await call(path, body); })();
 
-  const onReset = guarded(async () => {
-    const { data } = await call('/reset', {});
-    if (data && (data as unknown as SdsSessionState).policies) {
-      setState(data as unknown as SdsSessionState);
-      setLast(null); setBiRows(null); setTenantReads(null); setInspected(null);
+  const resetSession = async (): Promise<boolean> => {
+    setBusy(true);
+    try {
+      const { status, data } = await call('/reset', {});
+      if (data && (data as unknown as SdsSessionState).policies) {
+        setState(data as unknown as SdsSessionState);
+        setLast(null); setBiRows(null); setTenantReads(null); setInspected(null);
+      }
+      return status < 400;
+    } finally {
+      setBusy(false);
     }
+  };
+  const onReset = () => void resetSession();
+
+  const guided = useGuidedFlow<SdsStep>({
+    storagePrefix: 'sase-data-secops',
+    missions: SDS_MISSIONS,
+    state,
+    reset: resetSession,
+    navigate: (step) => {
+      setViewMode('split');
+      if (step.locate.pane === 'ops') {
+        setGroup(step.locate.group);
+        if (step.locate.device) setDevice(step.locate.device);
+        setMobileSeat('ops');
+      } else {
+        setTab(step.locate.tab);
+        setMobileSeat('sec');
+      }
+      setLast(null);
+    },
+    openTour: startSdsTour
   });
+
+  const runGuidedStep = async (step: SdsStep) => {
+    const run = step.run;
+    setBusy(true);
+    try {
+      let path = '';
+      let body: Record<string, unknown> = {};
+      switch (run.type) {
+        case 'policy': await call('/policy', { policies: run.patch }); break;
+        case 'keyScope': await call('/vault/scope', { keyScope: run.keyScope }); break;
+        case 'access': path = '/sase/access'; body = { device: run.device }; break;
+        case 'dns': path = '/sase/dns'; body = { device: run.device, query: run.query }; break;
+        case 'kyc': path = '/dlp/kyc'; body = { fixtureId: run.fixtureId }; break;
+        case 'dataset': path = '/bi/dataset'; break;
+        case 'erasure': path = '/vault/erasure'; body = { tenantId: run.tenantId }; break;
+        case 'readTenants': path = '/vault/read'; break;
+        case 'tyler': path = '/auth/tyler'; body = { actionId: run.actionId }; break;
+        case 'actor': path = '/auth/actor'; body = { actionId: run.actionId }; break;
+        case 'shred': {
+          const er = state.erasures.find((e) => e.tenantId === run.tenantId && e.status === 'PENDING_DPO');
+          if (er) { path = '/vault/shred'; body = { erasureId: er.id }; }
+          break;
+        }
+        case 'story': {
+          const alert = state.alerts.find((a) => a.ruleId === run.ruleId && a.status === 'NEW');
+          if (alert) { path = '/soar/run'; body = { alertId: alert.id }; }
+          break;
+        }
+      }
+      if (!path) {
+        guided.record(step, { code: step.resultCode || 'APPLIED', tone: 'ok', text: step.resultNote || '' });
+        return;
+      }
+      const { status, data } = await call(path, body);
+      if (!data) return;
+      if (run.type === 'dataset') setBiRows((data.rows as Array<Record<string, string>>) ?? []);
+      if (run.type === 'readTenants') setTenantReads((data.results as TenantReadResult[]) ?? null);
+      const httpStatus = data.httpStatus ?? status;
+      const results = run.type === 'readTenants' ? ((data.results as TenantReadResult[]) ?? []) : [];
+      const text = results.length
+        ? results.map((r) => `${r.tenantId}: ${r.httpStatus} ${r.outcomeCode}`).join('. ')
+        : data.message || entryText(data.entry as Record<string, unknown> | undefined) || (data.outcomeCode === 'TOKENS_ONLY' ? 'The analyst dataset holds tokens only.' : data.outcomeCode === 'RAW_PII_EXPOSED' ? 'The analyst dataset still exposes raw PII.' : '');
+      const blocked = httpStatus >= 400 || /NXDOMAIN|BLOCK|DENIED|SINKHOLE|SHRED|CAEP_LOGOUT/i.test(String(data.outcomeCode ?? ''));
+      guided.record(step, { code: `${httpStatus} ${data.outcomeCode ?? ''}`.trim(), tone: blocked ? 'block' : 'ok', text });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const alerts = state.alerts.filter((a) => a.status === 'NEW').length + state.erasures.filter((e) => e.status === 'PENDING_DPO').length;
   const seats: RoleSeatItem<MobileSeat>[] = [
@@ -135,9 +226,11 @@ export const SdsPage: React.FC = () => {
       <header className="sds-topbar">
         <div className="sds-topbar-left">
           <Shield size={20} style={{ color: 'var(--accent-primary)' }} />
-          <span style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)' }}>0trust.dev · SASE, Data Security &amp; SecOps SOAR</span>
+          <span style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)' }}>Security Operations · Protect data and respond fast</span>
         </div>
         <div className="sds-topbar-right">
+          <GuidedModeSwitch mode={guided.mode} onChange={guided.setMode} onTour={() => startSdsTour(guided.mode)} />
+          {guided.mode === 'free' && (<>
           <div className="sds-segmented sds-desktop-toggle" role="group" aria-label="Workspace layout mode">
             {([['split', Columns2, 'Split View'], ['ops', Monitor, 'Task Screen Only'], ['control-plane', Shield, 'Control Plane Only']] as const).map(([id, Icon, label]) => (
               <button key={id} type="button" className={`sds-segmented-btn ${viewMode === id ? 'is-active' : ''}`} onClick={() => setViewMode(id)}>
@@ -146,10 +239,33 @@ export const SdsPage: React.FC = () => {
             ))}
           </div>
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={onReset}><RotateCcw size={14} /><span>Reset Session</span></button>
+          </>)}
         </div>
       </header>
 
-      <MissionBar audit={state.missionAudit} />
+      {guided.mode === 'guided' ? (
+        <GuidedMode
+          finish={{
+            title: 'You protected data and contained an attack',
+            text: 'You limited access to managed devices, masked PII, shredded one tenant\u2019s key without touching the others and contained a stolen account automatically.'
+          }}
+          missions={SDS_MISSIONS}
+          missionIndex={guided.missionIndex}
+          completed={guided.completed}
+          busy={busy}
+          lastResult={guided.lastResult}
+          stepResults={guided.stepResults}
+          onRunStep={runGuidedStep}
+          onLocate={guided.locate}
+          onNextMission={guided.nextMission}
+          onRestartMission={guided.restartMission}
+          onOpenFreeStyle={() => guided.setMode('free')}
+          onReplay={guided.replay}
+        />
+      ) : (
+      <>
+      <GuidedMissionCards missions={SDS_MISSIONS} earned={guided.earned} />
+      {guided.located && <GuidedLocatedBanner from={guided.located.from} onBack={() => guided.setMode('guided')} />}
 
       <div className="sds-mobile-switcher">
         <RoleSwitcherBar seats={seats} activeSeatId={mobileSeat} onSelectSeat={setMobileSeat} currentUserName={verifiedUser.name} ariaLabel="Switch between the Task Screen and the Security Control Plane" />
@@ -160,6 +276,7 @@ export const SdsPage: React.FC = () => {
           {showOps && (
             <div className={mobileSeat === 'ops' ? '' : 'hidden-mobile'}>
               <OpsPane
+                group={group} onGroup={setGroup} device={device} onDevice={setDevice}
                 onClearLast={() => setLast(null)}
                 state={state} busy={busy} last={last} biRows={biRows} tenantReads={tenantReads}
                 onAccess={(device: DeviceId) => op(`Samira → erp.fincore.internal (${device})`, '/sase/access', { device })}
@@ -188,6 +305,9 @@ export const SdsPage: React.FC = () => {
           )}
         </div>
       </main>
+
+      </>
+      )}
 
       <ForensicDrawer item={inspected} onClose={() => setInspected(null)} />
       <XRayTelemetryDrawer spans={spans} onClear={() => setSpans([])} />

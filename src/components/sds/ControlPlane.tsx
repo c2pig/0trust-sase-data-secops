@@ -10,6 +10,7 @@ import {
   type SigmaRuleId
 } from '../../contracts/sdsContract.ts';
 import type { ForensicItem } from './ForensicDrawer.tsx';
+import type { PolicyPatch } from '../../guided/sdsMissions.ts';
 
 export type ControlPlaneTab = 'cf1' | 'vault' | 'soc' | 'activity';
 export interface SigmaRuleView {
@@ -18,12 +19,7 @@ export interface SigmaRuleView {
   level: string;
   yaml: string;
 }
-export interface PolicyPatch {
-  sase?: Partial<SdsSessionState['policies']['sase']>;
-  data?: Partial<SdsSessionState['policies']['data']>;
-  detection?: { enabled: Partial<Record<SigmaRuleId, boolean>> };
-}
-
+export type { PolicyPatch };
 export interface ControlPlaneProps {
   state: SdsSessionState;
   secName: string | null;

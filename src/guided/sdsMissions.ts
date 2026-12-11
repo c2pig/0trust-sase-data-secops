@@ -11,8 +11,13 @@ import {
   type TenantId,
   type TylerActionId
 } from '../contracts/sdsContract.ts';
-import type { PolicyPatch } from '../components/sds/ControlPlane.tsx';
 import type { GuidedMissionBase, GuidedStepBase } from './shell/guidedTypes.ts';
+
+export interface PolicyPatch {
+  sase?: Partial<SdsSessionState['policies']['sase']>;
+  data?: Partial<SdsSessionState['policies']['data']>;
+  detection?: { enabled: Partial<Record<SigmaRuleId, boolean>> };
+}
 
 export type OpsGroupId = 'sase' | 'data' | 'auth';
 export type SecTab = 'cf1' | 'vault' | 'soc' | 'activity';

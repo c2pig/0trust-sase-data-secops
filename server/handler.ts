@@ -102,7 +102,7 @@ export async function handleSdsRequest(request: Request, env: SdsRuntimeEnv, mak
   const state = await loadSessionState(kv, sid, deps);
   const reply = async (result: { httpStatus: number; outcomeCode?: string; state: typeof state }) => {
     await saveSessionState(kv, result.state);
-    emitDecisionEvent(buildDecisionEvent({ type: 'sds.decided', system: 'sase-data-secops', action: path, sessionId: sid, traceparent: tp, httpStatus: result.httpStatus, outcomeCode: result.outcomeCode ?? (result.httpStatus < 400 ? 'OK' : 'DENIED') }), typeof process !== 'undefined' ? process.env : {});
+    await emitDecisionEvent(buildDecisionEvent({ type: 'sds.decided', system: 'sase-data-secops', action: path, sessionId: sid, traceparent: tp, httpStatus: result.httpStatus, outcomeCode: result.outcomeCode ?? (result.httpStatus < 400 ? 'OK' : 'DENIED') }), typeof process !== 'undefined' ? process.env : {});
     return Response.json(result, { status: result.httpStatus, headers });
   };
 

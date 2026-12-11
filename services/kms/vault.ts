@@ -66,7 +66,9 @@ async function wrapKek(env: KmsEnv, sessionId: string, kekId: string, kek: Crypt
       const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kek));
       const out = await kmsCall(env, 'encrypt', { plaintext: toB64(raw), additionalAuthenticatedData: toB64(aad(sessionId, kekId)) });
       if (out.ciphertext) return { wrappedKeyB64: out.ciphertext, rootMode: 'gcp-cloud-kms' };
+      if (env.KMS_FAIL_CLOSED === 'true') throw new Error('GCP_KMS_EMPTY_CIPHERTEXT');
     } catch (err) {
+      if (env.KMS_FAIL_CLOSED === 'true') throw err;
       console.warn('[byok-vault] Cloud KMS encrypt failed, wrapping KEK with sandbox root:', err instanceof Error ? err.message : 'unknown');
     }
   }

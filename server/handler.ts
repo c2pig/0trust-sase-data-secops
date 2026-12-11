@@ -60,8 +60,8 @@ export async function handleSdsRequest(request: Request, env: SdsRuntimeEnv, mak
 
   if (path === '/state' && method === 'GET') {
     const sid = sanitizeSessionId(request.headers.get('x-session-id') || url.searchParams.get('session'));
-    const state = await loadSessionState(kv, sid, deps);
-    await saveSessionState(kv, state);
+    const readDeps = { ...deps, env: { ...deps.env, KMS_SANDBOX_FALLBACK: 'true' } };
+    const state = await loadSessionState(kv, sid, readDeps);
     return Response.json(state, { headers: NO_STORE });
   }
   // Operator view: which parts run for real and which run on doubles. Modes only, never key material, URLs or secrets.
@@ -79,7 +79,7 @@ export async function handleSdsRequest(request: Request, env: SdsRuntimeEnv, mak
   // Signed Tines callback: HMAC-SHA256 over the raw body (x-tines-signature). Unsigned or bad signature -> 401.
   if (path === '/soar/callback') {
     const raw = await request.text();
-    if (raw.length > 8192) return Response.json({ error: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
+    if (new TextEncoder().encode(raw).length > 8192) return Response.json({ error: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
     if (!(await verifySignature(env.TINES_HMAC_SECRET, raw, request.headers.get('x-tines-signature')))) {
       return Response.json({ error: 'INVALID_SIGNATURE' }, { status: 401, headers: NO_STORE });
     }

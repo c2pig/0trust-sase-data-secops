@@ -8,6 +8,8 @@ export interface KmsEnv extends GcpAuthEnv {
   GCP_KMS_SIGN_KEY_VERSION?: string;
   /** "true" forces the deterministic local doubles (offline / CI / Pages fallback). */
   KMS_SANDBOX_FALLBACK?: string;
+  /** "true" fails closed instead of falling back to ephemeral/sandbox keys on KMS errors. */
+  KMS_FAIL_CLOSED?: string;
 }
 
 const ISSUER = 'https://kms.sase-data-secops.0trust.dev';
@@ -53,13 +55,19 @@ export class ShredSigner {
   }
 
   private ensure(): Promise<void> {
-    if (!this.init) this.init = this.initialize();
+    if (!this.init) {
+      this.init = this.initialize().catch((err) => {
+        this.init = null;
+        throw err;
+      });
+    }
     return this.init;
   }
 
   private async initialize(): Promise<void> {
     const keyVersion = this.env.GCP_KMS_SIGN_KEY_VERSION?.trim();
     if (keyVersion && this.env.KMS_SANDBOX_FALLBACK !== 'true') {
+      let initError = 'GCP_KMS_NO_TOKEN';
       try {
         const token = await getGcpAccessToken(this.env);
         if (token) {
@@ -75,10 +83,17 @@ export class ShredSigner {
               this.kid = keyVersion.split('/').slice(-4).join(':');
               return;
             }
+            initError = 'GCP_KMS_MISSING_PEM';
+          } else {
+            initError = `GCP_KMS_HTTP_${res.status}`;
           }
         }
       } catch (err) {
-        console.warn('[shred-signer] Cloud KMS init failed:', err instanceof Error ? err.message : 'unknown');
+        initError = err instanceof Error ? err.message : 'unknown';
+        console.warn('[shred-signer] Cloud KMS init failed:', initError);
+      }
+      if (this.env.KMS_FAIL_CLOSED === 'true') {
+        throw new Error(`KMS_INIT_FAILED:sase-data-secops:${initError}`);
       }
       console.warn('[shred-signer] GCP_KMS_SIGN_KEY_VERSION is set but signer fell back to ephemeral-p256-sandbox');
     }

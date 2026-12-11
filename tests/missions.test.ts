@@ -142,6 +142,24 @@ describe('Workbench 4 · M1–M4 Dual-Assertion E2E', () => {
     await runAllMissions(pagesCaller('sess_e2e_pages'));
   });
 
+  it('containing an alert that spans two networks blocks both', async () => {
+    const call = cloudRunCaller('sess_two_asns');
+    const post = async (path: string, body: Record<string, unknown>) => (await (await call('POST', path, body)).json()) as R;
+    await post('/policy', { policies: { detection: { enabled: { IMPOSSIBLE_TRAVEL: true, CREDENTIAL_STUFFING: true, CANARY_ACCESS: true } } } });
+    await post('/auth/actor', { actionId: 'impossible_travel' });
+    const { state } = await post('/auth/actor', { actionId: 'credential_stuffing' });
+    const alert = state.alerts.find((a: SigmaAlert) => a.ruleId === 'IMPOSSIBLE_TRAVEL' && a.session_refs.length === 2)!;
+    assert.ok(alert, 'one impossible travel alert covers both attacker sessions');
+
+    const { incident } = await post('/soar/run', { alertId: alert.id });
+    const blocked = incident.actions.filter((a: { name: string }) => a.name === 'WAF_ASN_BLOCK').map((a: { target: string }) => a.target);
+    assert.deepEqual(blocked.sort(), ['AS203020', 'AS37148']);
+    for (const actionId of ['impossible_travel', 'credential_stuffing']) {
+      assert.equal((await post('/auth/actor', { actionId })).outcomeCode, 'WAF_ASN_BLOCKED', actionId);
+    }
+    assert.equal((await call('POST', '/auth/tyler', { actionId: 'tokyo_dashboard' })).status, 200);
+  });
+
   it('persists state under lab:sase-data-secops:<sid> with a 1h TTL', async () => {
     const kv = new MemoryKvAdapter({ labSlug: 'sase-data-secops' });
     const puts: Array<{ key: string; ttl?: number }> = [];

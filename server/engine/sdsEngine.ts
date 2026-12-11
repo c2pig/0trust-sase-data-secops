@@ -429,15 +429,18 @@ export function actorAction(state: SdsSessionState, actionId: ActorActionId, tra
   return { httpStatus, outcomeCode, alerts, state };
 }
 
-/** Analyst executes the Tines storyboard on a notable: CAEP logout of the anomalous session(s) + WAF ASN block. */
+/** Analyst executes the Tines storyboard on a notable: CAEP logout of the anomalous session(s) + a WAF block on every ASN they came from. */
 export async function runStory(state: SdsSessionState, alertId: string, traceparent: string, deps: EngineDeps) {
   const alert = state.alerts.find((a) => a.id === alertId);
   if (!alert) return { httpStatus: 404, outcomeCode: 'ALERT_NOT_FOUND', state };
   if (alert.status === 'CONTAINED') return { httpStatus: 409, outcomeCode: 'ALREADY_CONTAINED', incident: state.incidents.find((i) => i.id === alert.incidentId), state };
 
+  const sessions = alert.session_refs.filter((s) => s !== TOKYO_SESSION && s !== 'none');
+  // One alert can span several networks (e.g. impossible travel), so block each one, not only the alert's src_asn.
+  const asns = [...new Set([alert.src_asn, ...state.authLog.filter((e) => sessions.includes(e.session_ref)).map((e) => e.src_asn)])].filter((a) => a !== NET.tokyo.src_asn);
   const actions: SoarIncident['actions'] = [
-    ...alert.session_refs.filter((s) => s !== TOKYO_SESSION && s !== 'none').map((s) => ({ name: 'CAEP_SESSION_REVOKE' as const, target: s, result: 'applied' as const })),
-    ...(alert.src_asn !== NET.tokyo.src_asn ? [{ name: 'WAF_ASN_BLOCK' as const, target: alert.src_asn, result: 'applied' as const }] : [])
+    ...sessions.map((s) => ({ name: 'CAEP_SESSION_REVOKE' as const, target: s, result: 'applied' as const })),
+    ...asns.map((a) => ({ name: 'WAF_ASN_BLOCK' as const, target: a, result: 'applied' as const }))
   ];
   const incidentId = rid('inc');
   const dispatch = await dispatchTinesStory(deps.env, { incident_id: incidentId, alert_id: alert.id, rule: alert.ruleId, user: alert.user, actions: actions.map(({ name, target }) => ({ name, target })), session_ref: state.sessionId }, deps.fetchImpl);

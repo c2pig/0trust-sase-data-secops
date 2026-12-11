@@ -4,7 +4,7 @@ Global sync targets in `c2pig/0trust.dev`: `docs/WORKBENCHES_2_3_4_ARCHITECTURE.
 Follow `0trust.dev/AGENTS.md` for scoped diagram sync and PR/merge rules.
 
 ## Guardrails
-- Strict role separation: the right pane (Sec Role Control Plane) has no attack/inject buttons and no `driver.js` tours. Signals come only from the left pane.
+- Strict role separation: the right pane (Sec Role Control Plane) has no attack/inject buttons and no `driver.js` tour anchored inside it. Signals come only from the left pane. The page-level Guided mode, mission cards and Lab Tour (header button, steps on the mode switch, path, task card and left pane only) are allowed.
 - Real Cloud DLP and Cloud KMS run only on Cloud Run (keyless SA IAM). CI, tests and the Pages fallback use the deterministic doubles (`DLP_SANDBOX_FALLBACK=true`, `KMS_SANDBOX_FALLBACK=true`); a production fallback must log a warning.
 - Only synthetic identities (`*@fincore.example`) may be sent to Tines. Never forward visitor PII. DLP quotes stay masked.
 - SOAR incidents are append-only; never rewrite a contained incident.

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Database, Globe, Laptop, UserX } from 'lucide-react';
 import { StatusBadge } from '@c2pig/lab-shell';
 import {
@@ -45,6 +45,10 @@ export interface OpsPaneProps {
   onActor: (id: ActorActionId) => void;
   /** Clears the result banner when the persona or device changes, so a previous persona's result is never shown over the next one. */
   onClearLast?: () => void;
+  group: OpsGroup;
+  onGroup: (g: OpsGroup) => void;
+  device: DeviceId;
+  onDevice: (d: DeviceId) => void;
 }
 
 const GROUPS: Array<{ id: OpsGroup; label: string }> = [
@@ -59,8 +63,9 @@ const isBlocked = (r: { httpStatus: number; outcomeCode: string }) => r.httpStat
 
 /** LEFT PANE (Op/Eng Task Screen): ordinary work plus the external actor's attempts. No security controls here. */
 export const OpsPane: React.FC<OpsPaneProps> = (p) => {
-  const [group, setGroup] = useState<OpsGroup>('sase');
-  const [device, setDevice] = useState<DeviceId>('managed-warp');
+  const { group, device } = p;
+  const setGroup = p.onGroup;
+  const setDevice = p.onDevice;
   const d = DEVICES[device];
 
   return (
@@ -79,7 +84,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
         </div>
         <div className="sds-persona-tabs">
           {GROUPS.map((g) => (
-            <button key={g.id} type="button" className={`sds-chip-btn ${group === g.id ? 'is-active' : ''}`} onClick={() => { setGroup(g.id); p.onClearLast?.(); }}>{g.label}</button>
+            <button key={g.id} type="button" data-focus={`group:${g.id}`} className={`sds-chip-btn ${group === g.id ? 'is-active' : ''}`} onClick={() => { setGroup(g.id); p.onClearLast?.(); }}>{g.label}</button>
           ))}
         </div>
       </header>
@@ -106,7 +111,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               <div className="sds-title">Which laptop is Samira using?</div>
               <div className="sds-row">
                 {(Object.keys(DEVICES) as DeviceId[]).map((id) => (
-                  <button key={id} type="button" className={`sds-chip-btn ${device === id ? 'is-active' : ''}`} onClick={() => { setDevice(id); p.onClearLast?.(); }}>{DEVICES[id].label}</button>
+                  <button key={id} type="button" data-focus={`device:${id}`} className={`sds-chip-btn ${device === id ? 'is-active' : ''}`} onClick={() => { setDevice(id); p.onClearLast?.(); }}>{DEVICES[id].label}</button>
                 ))}
               </div>
               <div className="sds-muted sds-mono">
@@ -117,7 +122,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               <div className="sds-title">Open the private ERP</div>
               <div className="sds-muted">erp.fincore.internal has no public ingress. It is only reachable through the SASE tunnel.</div>
               <div className="sds-row">
-                <button type="button" className="btn btn-primary" disabled={p.busy} onClick={() => p.onAccess(device)}>Open erp.fincore.internal</button>
+                <button type="button" className="btn btn-primary" data-focus="op:access" disabled={p.busy} onClick={() => p.onAccess(device)}>Open erp.fincore.internal</button>
                 <button type="button" className="btn btn-secondary" disabled={p.busy} onClick={p.onDirectOrigin}>Try the origin URL directly</button>
               </div>
             </div>
@@ -126,7 +131,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               {DNS_QUERIES.map((q) => (
                 <div key={q} className="sds-row">
                   <span className="sds-mono">{q}</span>
-                  <button type="button" className="btn btn-secondary" disabled={p.busy} onClick={() => p.onDns(device, q)}>
+                  <button type="button" className="btn btn-secondary" data-focus={`op:dns:${q}`} disabled={p.busy} onClick={() => p.onDns(device, q)}>
                     {q === 'api.github.com' ? 'Push code to GitHub' : 'Upload Q4 forecast to "free AI summarizer"'}
                   </button>
                 </div>
@@ -145,7 +150,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
                   <div key={id} className={`sds-card ${f.category === 'bad' ? 'is-bad' : 'is-good'}`}>
                     <div className="sds-row">
                       <span className="sds-title">{f.label}</span>
-                      <button type="button" className="btn btn-primary" disabled={p.busy} onClick={() => p.onKyc(id)}>Submit</button>
+                      <button type="button" className="btn btn-primary" data-focus={`op:kyc:${id}`} disabled={p.busy} onClick={() => p.onKyc(id)}>Submit</button>
                     </div>
                     <div className="sds-muted sds-mono">{f.record.fullName} · {f.record.email} · {f.record.nationalId}</div>
                     <div className="sds-muted sds-mono">notes: {f.record.notes}</div>
@@ -156,7 +161,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
             <div className="sds-card">
               <div className="sds-row">
                 <span className="sds-title">{PERSONAS.devon.name} · BI / LLM customer dataset</span>
-                <button type="button" className="btn btn-secondary" disabled={p.busy} onClick={p.onReadDataset}>Load dataset</button>
+                <button type="button" className="btn btn-secondary" data-focus="op:dataset" disabled={p.busy} onClick={p.onReadDataset}>Load dataset</button>
               </div>
               {p.biRows && p.biRows.length === 0 && <div className="sds-muted">Dataset is empty.</div>}
               {p.biRows && p.biRows.length > 0 && (
@@ -175,14 +180,14 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               <div className="sds-muted">A tenant offboards and asks for all of its data to be erased. The DPO executes it in the vault.</div>
               <div className="sds-row">
                 {TENANTS.map((t) => (
-                  <button key={t} type="button" className="btn btn-secondary" disabled={p.busy} onClick={() => p.onErasure(t)}>Request erasure · {t}</button>
+                  <button key={t} type="button" className="btn btn-secondary" data-focus={`op:erasure:${t}`} disabled={p.busy} onClick={() => p.onErasure(t)}>Request erasure · {t}</button>
                 ))}
               </div>
             </div>
             <div className="sds-card">
               <div className="sds-row">
                 <span className="sds-title">{PERSONAS.devon.name} · Cross-tenant ledger query</span>
-                <button type="button" className="btn btn-secondary" disabled={p.busy} onClick={p.onReadTenants}>Run query</button>
+                <button type="button" className="btn btn-secondary" data-focus="op:read-tenants" disabled={p.busy} onClick={p.onReadTenants}>Run query</button>
               </div>
               {p.tenantReads?.map((r) => (
                 <div key={r.tenantId} className="sds-row">
@@ -201,7 +206,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               {TYLER_ACTIONS.map((a) => (
                 <div key={a.id} className="sds-row">
                   <span><span className="sds-title">{a.label}</span><div className="sds-muted">{a.detail}</div></span>
-                  <button type="button" className="btn btn-primary" disabled={p.busy} onClick={() => p.onTyler(a.id)}>Go</button>
+                  <button type="button" className="btn btn-primary" data-focus={`op:tyler:${a.id}`} disabled={p.busy} onClick={() => p.onTyler(a.id)}>Go</button>
                 </div>
               ))}
             </div>
@@ -210,7 +215,7 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
               {ACTOR_ACTIONS.map((a) => (
                 <div key={a.id} className="sds-row">
                   <span><span className="sds-title">{a.label}</span><div className="sds-muted">{a.detail}</div></span>
-                  <button type="button" className="btn btn-secondary" disabled={p.busy} onClick={() => p.onActor(a.id)}>Attempt</button>
+                  <button type="button" className="btn btn-secondary" data-focus={`op:actor:${a.id}`} disabled={p.busy} onClick={() => p.onActor(a.id)}>Attempt</button>
                 </div>
               ))}
             </div>

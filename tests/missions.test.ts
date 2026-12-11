@@ -156,6 +156,23 @@ describe('Workbench 4 · M1–M4 Dual-Assertion E2E', () => {
     assert.ok(puts.some((p) => p.key === 'lab:sase-data-secops:sess_ttl' && p.ttl === SESSION_TTL_SECONDS && SESSION_TTL_SECONDS === 3600));
   });
 
+  it('containing an alert that spans two attacker sessions blocks both networks, so neither can sign in again', async () => {
+    const call = cloudRunCaller('sess_two_asn');
+    const j = async (path: string, body: Record<string, unknown>) => (await (await call('POST', path, body)).json()) as R;
+    await j('/policy', { policies: { detection: { enabled: { IMPOSSIBLE_TRAVEL: true, CREDENTIAL_STUFFING: true, CANARY_ACCESS: true } } } });
+    await j('/auth/actor', { actionId: 'impossible_travel' });
+    const stuffed = await j('/auth/actor', { actionId: 'credential_stuffing' });
+    const alert = stuffed.alerts.find((a: SigmaAlert) => a.ruleId === 'IMPOSSIBLE_TRAVEL')!;
+    assert.ok(alert.session_refs.length >= 2, 'the alert covers both attacker sessions');
+    const run = await j('/soar/run', { alertId: alert.id });
+    const blocked = run.incident.actions.filter((a: { name: string }) => a.name === 'WAF_ASN_BLOCK').map((a: { target: string }) => a.target).sort();
+    assert.deepEqual(blocked, ['AS203020', 'AS37148'], 'every attacker network is blocked, not only the alert\'s first one');
+    for (const actionId of ['impossible_travel', 'credential_stuffing']) {
+      assert.equal((await call('POST', '/auth/actor', { actionId })).status, 403, `${actionId} can no longer sign in`);
+    }
+    assert.equal((await call('POST', '/auth/tyler', { actionId: 'tokyo_dashboard' })).status, 200, 'the real user is unaffected');
+  });
+
   it('rejects unknown inputs and unsigned SOAR callbacks', async () => {
     const call = cloudRunCaller('sess_bad');
     assert.equal((await call('POST', '/sase/access', { device: 'tablet' })).status, 400);

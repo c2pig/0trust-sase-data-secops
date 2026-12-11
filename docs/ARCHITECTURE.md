@@ -68,3 +68,7 @@ Cost: two SOFTWARE KMS keys (~$0.12/mo) plus per-operation KMS charges, Cloud DL
 ## Decision events (telemetry)
 
 On Cloud Run the handler writes one `afi.event/v1` JSON line to stdout per decision reply (`services/telemetry/decisionEvent.ts`) with ids, reason code, decision and HTTP status only (no DLP quotes, no payloads). The platform log sink routes these to the BigQuery `telemetry` dataset and Grafana reads the same body. It is operational telemetry, not audit evidence.
+
+## SOAR containment covers every attacker network in the alert
+
+`POST /api/sase-data-secops/soar/run` revokes every attacker session in the alert and now sends one `WAF_ASN_BLOCK` per attacker network behind those sessions (the alert's own ASN plus the ASNs of the matching auth events, never the real user's Tokyo ASN). Before, an alert covering two places blocked only its first ASN, so the second network could sign in again while the incident read Contained. The Tines `actions` array can therefore carry more than one `WAF_ASN_BLOCK`.

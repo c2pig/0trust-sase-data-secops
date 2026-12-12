@@ -1,4 +1,4 @@
-import { getGcpAccessToken, type GcpAuthEnv } from '@c2pig/lab-runtime';
+import { getGcpAccessToken, type GcpAuthEnv, tracedFetch } from '@c2pig/lab-runtime';
 import { copyBytes, fromB64, sha256Hex, toB64, toB64Url, utf8 } from '../shared/crypto.ts';
 
 export interface KmsEnv extends GcpAuthEnv {
@@ -71,7 +71,7 @@ export class ShredSigner {
       try {
         const token = await getGcpAccessToken(this.env);
         if (token) {
-          const res = await fetch(`https://cloudkms.googleapis.com/v1/${keyVersion}/publicKey`, {
+          const res = await tracedFetch('kms', `https://cloudkms.googleapis.com/v1/${keyVersion}/publicKey`, {
             headers: { Authorization: `Bearer ${token}` },
             signal: AbortSignal.timeout(4000)
           });
@@ -114,7 +114,7 @@ export class ShredSigner {
       const token = await getGcpAccessToken(this.env);
       if (!token) throw new Error('GCP_KMS_NO_TOKEN');
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', copyBytes(input)));
-      const res = await fetch(`https://cloudkms.googleapis.com/v1/${this.env.GCP_KMS_SIGN_KEY_VERSION}:asymmetricSign`, {
+      const res = await tracedFetch('kms', `https://cloudkms.googleapis.com/v1/${this.env.GCP_KMS_SIGN_KEY_VERSION}:asymmetricSign`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ digest: { sha256: toB64(digest) } }),

@@ -1,4 +1,4 @@
-import { getGcpAccessToken } from '@c2pig/lab-runtime';
+import { getGcpAccessToken, tracedFetch } from '@c2pig/lab-runtime';
 import {
   TENANTS,
   type EncryptedRecord,
@@ -46,7 +46,7 @@ async function sandboxRoot(sessionId: string): Promise<CryptoKey> {
 async function kmsCall(env: KmsEnv, op: 'encrypt' | 'decrypt', body: Record<string, string>): Promise<Record<string, string>> {
   const token = await getGcpAccessToken(env);
   if (!token) throw new Error('GCP_KMS_NO_TOKEN');
-  const res = await fetch(`https://cloudkms.googleapis.com/v1/${env.GCP_KMS_ROOT_KEY}:${op}`, {
+  const res = await tracedFetch('kms', `https://cloudkms.googleapis.com/v1/${env.GCP_KMS_ROOT_KEY}:${op}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

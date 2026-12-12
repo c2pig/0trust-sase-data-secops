@@ -180,7 +180,7 @@ describe('KMS-derived keys (no stored secret)', () => {
 
 describe('SASE zero-ingress origin', () => {
   it('origin only accepts fresh, session-bound tunnel tokens', async () => {
-    const env = { LAB_ROUTER_SECRET: 'k' };
+    const env = {};
     const tok = await mintTunnelToken(env, 'sid', 'managed-warp');
     assert.equal(await verifyTunnelToken(env, 'sid', tok), true);
     assert.equal(await verifyTunnelToken(env, 'sid2', tok), false);

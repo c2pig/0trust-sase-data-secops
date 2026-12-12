@@ -1,4 +1,4 @@
-import { getGcpAccessToken, type GcpAuthEnv } from '@c2pig/lab-runtime';
+import { getGcpAccessToken, type GcpAuthEnv, tracedFetch } from '@c2pig/lab-runtime';
 import { PII_FIELDS, type DlpFinding, type DlpMode, type KycRecordInput, type PiiField } from '../../src/contracts/sdsContract.ts';
 import { fromB64, hkdfBytes, hmacSha256Hex, toB64, toB64Url } from '../shared/crypto.ts';
 
@@ -35,7 +35,7 @@ export function dlpLocation(env: DlpEnv, op: 'inspect' | 'deidentify'): string {
 async function dlpCall(env: DlpEnv, op: 'inspect' | 'deidentify', body: unknown): Promise<Record<string, unknown>> {
   const token = await getGcpAccessToken(env);
   if (!token) throw new Error('GCP_DLP_NO_TOKEN');
-  const res = await fetch(`https://dlp.googleapis.com/v2/projects/${env.GCP_PROJECT_ID}/locations/${dlpLocation(env, op)}/content:${op}`, {
+  const res = await tracedFetch('dlp', `https://dlp.googleapis.com/v2/projects/${env.GCP_PROJECT_ID}/locations/${dlpLocation(env, op)}/content:${op}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -111,7 +111,7 @@ async function kmsWrappedTokenKey(env: DlpEnv): Promise<string> {
   if (wrappedTokenKey && wrappedTokenKey.forKey === env.GCP_KMS_ROOT_KEY) return wrappedTokenKey.b64;
   const token = await getGcpAccessToken(env);
   if (!token) throw new Error('GCP_KMS_NO_TOKEN');
-  const res = await fetch(`https://cloudkms.googleapis.com/v1/${env.GCP_KMS_ROOT_KEY}:encrypt`, {
+  const res = await tracedFetch('kms', `https://cloudkms.googleapis.com/v1/${env.GCP_KMS_ROOT_KEY}:encrypt`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ plaintext: toB64(await tokenKeyBytes(env)) }),

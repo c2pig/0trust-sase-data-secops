@@ -1,4 +1,4 @@
-import { getGcpAccessToken, tracedFetch } from '@c2pig/lab-runtime';
+import { getGcpAccessToken, tracedFetch, withModule } from '@c2pig/lab-runtime';
 import {
   TENANTS,
   type EncryptedRecord,
@@ -94,7 +94,7 @@ async function sealRecord(tenantId: TenantId, recordId: string, body: string, ke
 }
 
 /** Provision a fresh vault: one shared platform KEK (broken default) or one KEK per tenant (BYOK isolation). */
-export async function provisionVault(env: KmsEnv, sessionId: string, keyScope: KeyScope, generation: number): Promise<VaultState> {
+async function provisionVaultInner(env: KmsEnv, sessionId: string, keyScope: KeyScope, generation: number): Promise<VaultState> {
   const keks: WrappedKek[] = [];
   const kekById = new Map<string, CryptoKey>();
   const kekFor = (t: TenantId) => (keyScope === 'shared-platform-kek' ? `kek-platform-shared-g${generation}` : `kek-${t}-g${generation}`);
@@ -134,7 +134,7 @@ export function shredTenantKek(vault: VaultState, tenantId: TenantId): { kekId: 
 }
 
 /** Decrypt every record for one tenant. 410 when its KEK has been destroyed. */
-export async function readTenant(env: KmsEnv, sessionId: string, vault: VaultState, tenantId: TenantId): Promise<TenantReadResult> {
+async function readTenantInner(env: KmsEnv, sessionId: string, vault: VaultState, tenantId: TenantId): Promise<TenantReadResult> {
   const ks = vault.tenants[tenantId];
   const kekRec = vault.keks.find((k) => k.kekId === ks.kekId);
   if (!kekRec || kekRec.status === 'DESTROYED' || !kekRec.wrappedKeyB64) {
@@ -153,4 +153,14 @@ export async function readTenant(env: KmsEnv, sessionId: string, vault: VaultSta
     console.warn('[byok-vault] decrypt failed:', err instanceof Error ? err.message : 'unknown');
     return { tenantId, httpStatus: 502, outcomeCode: 'KMS_UNWRAP_FAILED', plaintextPreview: null };
   }
+}
+
+/** Module-level span for the service map. */
+export function provisionVault(...args: Parameters<typeof provisionVaultInner>) {
+  return withModule('kms-vault', () => provisionVaultInner(...args));
+}
+
+/** Module-level span for the service map. */
+export function readTenant(...args: Parameters<typeof readTenantInner>) {
+  return withModule('kms-vault', () => readTenantInner(...args));
 }

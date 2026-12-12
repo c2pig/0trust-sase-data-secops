@@ -1,3 +1,4 @@
+import { peerFetch, withModule } from '@c2pig/lab-runtime';
 import type { SoarMode } from '../../src/contracts/sdsContract.ts';
 import { hmacSha256Hex, safeEqual } from '../shared/crypto.ts';
 
@@ -44,7 +45,7 @@ const localGuid = () => `local-${crypto.randomUUID()}`;
  * story_run_guid (header x-tines-signature over the raw response body). Any failure -> local fallback;
  * containment is enforced locally either way, so the lab never depends on Tines being up.
  */
-export async function dispatchTinesStory(env: SoarEnv, payload: StoryPayload, fetchImpl: typeof fetch = fetch): Promise<TinesDispatch> {
+async function dispatchTinesStoryInner(env: SoarEnv, payload: StoryPayload, fetchImpl: typeof fetch = peerFetch('tines')): Promise<TinesDispatch> {
   const url = env.TINES_WEBHOOK_URL?.trim();
   if (!url) return { mode: 'local-soar-fallback', storyRunGuid: localGuid(), callbackVerified: false, fallbackReason: 'TINES_WEBHOOK_URL_UNSET' };
   if (!/^https:\/\/[a-z0-9-]+\.(tines\.com|3b\.run)\//i.test(url)) {
@@ -70,4 +71,9 @@ export async function dispatchTinesStory(env: SoarEnv, payload: StoryPayload, fe
     const name = err instanceof Error ? err.name : '';
     return { mode: 'local-soar-fallback', storyRunGuid: localGuid(), callbackVerified: false, fallbackReason: name === 'TimeoutError' ? 'TINES_TIMEOUT_4S' : 'TINES_UNREACHABLE' };
   }
+}
+
+/** Module-level span for the service map. */
+export function dispatchTinesStory(...args: Parameters<typeof dispatchTinesStoryInner>) {
+  return withModule('soar', () => dispatchTinesStoryInner(...args));
 }

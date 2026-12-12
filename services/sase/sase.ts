@@ -1,3 +1,4 @@
+import { withModule } from '@c2pig/lab-runtime';
 import {
   DEVICES,
   PRIVATE_ORIGIN_HOST,
@@ -62,7 +63,7 @@ export async function verifyTunnelToken(env: SaseEnv, sessionId: string, token: 
 }
 
 /** The private ERP origin. Without a valid tunnel token it is unreachable (401 ORIGIN_IAM_LOCKED). */
-export async function privateOrigin(env: SaseEnv, sessionId: string, token: string | null): Promise<{ status: number; outcomeCode: string; body: string }> {
+async function privateOriginInner(env: SaseEnv, sessionId: string, token: string | null): Promise<{ status: number; outcomeCode: string; body: string }> {
   if (!(await verifyTunnelToken(env, sessionId, token))) return { status: 401, outcomeCode: 'ORIGIN_IAM_LOCKED', body: 'no valid SASE tunnel token' };
   return { status: 200, outcomeCode: 'ORIGIN_OK', body: `${PRIVATE_ORIGIN_HOST} · Q4 close workbook (synthetic)` };
 }
@@ -76,7 +77,7 @@ export interface AccessDecision {
 }
 
 /** Access gate: posture -> tunnel token -> private origin. Broken default: token is minted without a posture rule. */
-export async function accessPrivateApp(env: SaseEnv, policies: SasePolicies, sessionId: string, device: DeviceId): Promise<AccessDecision> {
+async function accessPrivateAppInner(env: SaseEnv, policies: SasePolicies, sessionId: string, device: DeviceId): Promise<AccessDecision> {
   const postureFailures = evaluatePosture(device);
   if (policies.requireDevicePosture && postureFailures.length > 0) {
     return { httpStatus: 403, outcomeCode: 'ACCESS_DENIED', postureFailures, tunnelTokenIssued: false, originStatus: null };
@@ -104,4 +105,14 @@ export function resolveDns(policies: SasePolicies, query: DnsQuery): { rcode: 'N
     return { rcode: 'NXDOMAIN', answer: '0.0.0.0', category: entry.category, policy: 'block-sinkhole' };
   }
   return { rcode: 'NOERROR', answer: entry.answer, category: entry.category, policy: 'allow' };
+}
+
+/** Module-level span for the service map. */
+export function accessPrivateApp(...args: Parameters<typeof accessPrivateAppInner>) {
+  return withModule('sase', () => accessPrivateAppInner(...args));
+}
+
+/** Module-level span for the service map. */
+export function privateOrigin(...args: Parameters<typeof privateOriginInner>) {
+  return withModule('sase', () => privateOriginInner(...args));
 }

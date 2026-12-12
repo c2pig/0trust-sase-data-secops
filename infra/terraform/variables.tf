@@ -74,3 +74,21 @@ variable "tines_hmac_secret_id" {
   default     = ""
   description = "Optional Secret Manager secret ID for the HMAC-SHA256 secret shared with the Tines story."
 }
+
+variable "sase_tunnel_hmac_key_secret_id" {
+  type        = string
+  default     = ""
+  description = "Secret Manager secret ID for SASE_TUNNEL_HMAC_KEY (create with scripts/set-crypto-keys.sh). Empty keeps the legacy LAB_ROUTER_SECRET fallback."
+}
+
+variable "dlp_token_key_seed_secret_id" {
+  type        = string
+  default     = ""
+  description = "Secret Manager secret ID for DLP_TOKEN_KEY_SEED (create with scripts/set-crypto-keys.sh). Empty keeps the legacy LAB_ROUTER_SECRET fallback."
+}
+
+variable "crypto_keys_fail_closed" {
+  type        = bool
+  default     = false
+  description = "Set true after both crypto key secrets exist: the runtime then refuses to derive keys from LAB_ROUTER_SECRET."
+}

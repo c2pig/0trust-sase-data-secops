@@ -6,9 +6,12 @@ export interface DlpEnv extends GcpAuthEnv {
   GCP_PROJECT_ID?: string;
   /** KMS key (key-byok-root) that wraps the CRYPTO_DETERMINISTIC token key for content.deidentify. */
   GCP_KMS_ROOT_KEY?: string;
-  /** Secret seed for the deterministic token key (falls back to an HKDF of LAB_ROUTER_SECRET). */
+  /** Dedicated seed for the deterministic token key. Preferred; the router secret is only a legacy fallback. */
   DLP_TOKEN_KEY_SEED?: string;
   LAB_ROUTER_SECRET?: string;
+  /** "true" refuses to derive the token key from anything but DLP_TOKEN_KEY_SEED. */
+  CRYPTO_KEYS_FAIL_CLOSED?: string;
+  ENVIRONMENT?: string;
   /** "true" = deterministic offline DLP double (CI / Pages fallback / no GCP). */
   DLP_SANDBOX_FALLBACK?: string;
   /** "true" fails closed instead of falling back to deterministic sandbox DLP on errors. */
@@ -98,9 +101,17 @@ export async function inspectText(env: DlpEnv, text: string): Promise<InspectRes
   return { findings: sandboxInspect(text).map((f) => ({ ...f, quote: mask(f.quote) })), mode: 'deterministic-sandbox' };
 }
 
-// H7: Derived via domain-separated HKDF from LAB_ROUTER_SECRET when DLP_TOKEN_KEY_SEED is unset;
-// tokenized data is purely synthetic and avoids provisioning an extra Secret Manager secret version.
+// H7: Domain-separated HKDF from DLP_TOKEN_KEY_SEED. The LAB_ROUTER_SECRET fallback is legacy: it couples router
+// secret rotation to token validity and widens a router-secret leak. CRYPTO_KEYS_FAIL_CLOSED=true refuses it.
+let warnedLegacySeed = false;
 async function tokenKeyBytes(env: DlpEnv): Promise<Uint8Array<ArrayBuffer>> {
+  if (!env.DLP_TOKEN_KEY_SEED) {
+    if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('DLP_TOKEN_KEY_SEED_MISSING');
+    if (env.ENVIRONMENT === 'production' && !warnedLegacySeed) {
+      warnedLegacySeed = true;
+      console.warn('[sase-data-secops] DLP_TOKEN_KEY_SEED is unset; deriving the token key from LAB_ROUTER_SECRET (legacy fallback)');
+    }
+  }
   const seed = env.DLP_TOKEN_KEY_SEED || env.LAB_ROUTER_SECRET || '0trust-sds-sandbox-token-seed';
   return hkdfBytes(seed, '0trust-sase-data-secops', 'dlp-crypto-deterministic-token-key-v1');
 }

@@ -145,6 +145,18 @@ describe('BYOK vault (Cloud KMS root + WebCrypto envelope)', () => {
   });
 });
 
+describe('SASE tunnel key separation', () => {
+  it('prefers the dedicated key and ignores the router secret when it is set', async () => {
+    const a = { SASE_TUNNEL_HMAC_KEY: 'dedicated', LAB_ROUTER_SECRET: 'r1' };
+    const tok = await mintTunnelToken(a, 'sid', 'managed-warp');
+    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'dedicated', LAB_ROUTER_SECRET: 'r2' }, 'sid', tok), true);
+    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'other', LAB_ROUTER_SECRET: 'r1' }, 'sid', tok), false);
+  });
+  it('fails closed without the dedicated key when CRYPTO_KEYS_FAIL_CLOSED=true', async () => {
+    await assert.rejects(mintTunnelToken({ LAB_ROUTER_SECRET: 'r', CRYPTO_KEYS_FAIL_CLOSED: 'true' }, 'sid', 'managed-warp'), /SASE_TUNNEL_HMAC_KEY_MISSING/);
+  });
+});
+
 describe('SASE zero-ingress origin', () => {
   it('origin only accepts fresh, session-bound tunnel tokens', async () => {
     const env = { LAB_ROUTER_SECRET: 'k' };

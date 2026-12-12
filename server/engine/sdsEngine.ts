@@ -1,4 +1,4 @@
-import type { StateStore } from '@c2pig/lab-runtime';
+import { withModuleSync, type StateStore } from '@c2pig/lab-runtime';
 import {
   EMPTY_AUDIT,
   KV_KEY_PREFIX,
@@ -324,7 +324,7 @@ function asLog(e: AuthEvent): LogEvent {
 }
 
 /** Run enabled Sigma rules over the retained auth log; raise de-duplicated alerts. */
-export function runDetections(state: SdsSessionState, traceparent: string): SigmaAlert[] {
+function runDetectionsInner(state: SdsSessionState, traceparent: string): SigmaAlert[] {
   const enabled = state.policies.detection.enabled;
   const logs = state.authLog.map(asLog);
   const raised: SigmaAlert[] = [];
@@ -363,6 +363,11 @@ export function runDetections(state: SdsSessionState, traceparent: string): Sigm
   }
   if (raised.length) state.missionAudit.m4.sigmaAlertFired = true;
   return raised;
+}
+
+/** Module-level span for the service map. */
+export function runDetections(state: SdsSessionState, traceparent: string): SigmaAlert[] {
+  return withModuleSync('sigma', () => runDetectionsInner(state, traceparent));
 }
 
 function appendAuth(state: SdsSessionState, events: AuthEvent[]): void {

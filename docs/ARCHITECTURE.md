@@ -76,3 +76,5 @@ On Cloud Run the handler writes one `afi.event/v1` JSON line to stdout per decis
 ## Lab modes (UI only)
 
 The page has a **Guided | Free-style** switch (remembered in the browser, Guided by default). Guided shows one mission at a time with a "do this next" button that calls the same `/api/sase-data-secops/*` routes as Free-style, and resets the session before each mission. Free-style keeps the split console with compact mission cards whose earned steps stay ticked. The containment step is explicit: the SOC runs the Tines story on the notable, then the attacker and Tyler are tested. A page-level `driver.js` orientation opens once per browser and replays from the Lab Tour button; it has no step inside the Sec Role Control Plane. No API, policy or trust boundary changed.
+
+The Sigma detection run is a module-level span (`sigma`, `withModuleSync` from lab-runtime 0.4.3) on the service map.

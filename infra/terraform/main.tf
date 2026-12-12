@@ -115,13 +115,16 @@ module "cloud_run_lab" {
       KMS_SANDBOX_FALLBACK     = "false"
       DLP_SANDBOX_FALLBACK     = "false"
     },
+    var.crypto_keys_fail_closed ? { CRYPTO_KEYS_FAIL_CLOSED = "true" } : {},
     var.otlp_endpoint != "" ? { OTLP_ENDPOINT = var.otlp_endpoint } : {}
   )
 
   secret_env_vars = merge(
     var.otlp_auth_header_secret_id != "" ? { OTLP_AUTH_HEADER = var.otlp_auth_header_secret_id } : {},
     var.tines_webhook_url_secret_id != "" ? { TINES_WEBHOOK_URL = var.tines_webhook_url_secret_id } : {},
-    var.tines_hmac_secret_id != "" ? { TINES_HMAC_SECRET = var.tines_hmac_secret_id } : {}
+    var.tines_hmac_secret_id != "" ? { TINES_HMAC_SECRET = var.tines_hmac_secret_id } : {},
+    var.sase_tunnel_hmac_key_secret_id != "" ? { SASE_TUNNEL_HMAC_KEY = var.sase_tunnel_hmac_key_secret_id } : {},
+    var.dlp_token_key_seed_secret_id != "" ? { DLP_TOKEN_KEY_SEED = var.dlp_token_key_seed_secret_id } : {}
   )
 }
 

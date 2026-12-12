@@ -8,7 +8,12 @@ import {
 import { hmacSha256Hex, safeEqual } from '../shared/crypto.ts';
 
 export interface SaseEnv {
+  /** Dedicated HMAC key for tunnel tokens. Preferred; the router secret is only a legacy fallback. */
+  SASE_TUNNEL_HMAC_KEY?: string;
   LAB_ROUTER_SECRET?: string;
+  /** "true" refuses to derive the tunnel key from anything but SASE_TUNNEL_HMAC_KEY. */
+  CRYPTO_KEYS_FAIL_CLOSED?: string;
+  ENVIRONMENT?: string;
 }
 
 /** Posture checks evaluated by the Access policy (Cloudflare One device posture rules). */
@@ -24,7 +29,22 @@ export function evaluatePosture(device: DeviceId): string[] {
 
 // ───────────── Zero-ingress private origin: only accepts short-lived tunnel tokens minted by the gate ─────────────
 const TOKEN_TTL_MS = 60_000;
-const tunnelKey = (env: SaseEnv) => `sase-tunnel|${env.LAB_ROUTER_SECRET || '0trust-sds-sandbox-tunnel-key'}`;
+let warnedLegacyKey = false;
+
+/**
+ * The tunnel signing key is separate from LAB_ROUTER_SECRET so rotating the router secret cannot invalidate
+ * tunnel tokens and a router-secret leak cannot forge them. The legacy fallback stays until the dedicated
+ * secret is provisioned (scripts/set-crypto-keys.sh); set CRYPTO_KEYS_FAIL_CLOSED=true to refuse it.
+ */
+export const tunnelKey = (env: SaseEnv): string => {
+  if (env.SASE_TUNNEL_HMAC_KEY) return `sase-tunnel|${env.SASE_TUNNEL_HMAC_KEY}`;
+  if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('SASE_TUNNEL_HMAC_KEY_MISSING');
+  if (env.ENVIRONMENT === 'production' && !warnedLegacyKey) {
+    warnedLegacyKey = true;
+    console.warn('[sase-data-secops] SASE_TUNNEL_HMAC_KEY is unset; deriving the tunnel key from LAB_ROUTER_SECRET (legacy fallback)');
+  }
+  return `sase-tunnel|${env.LAB_ROUTER_SECRET || '0trust-sds-sandbox-tunnel-key'}`;
+};
 
 export async function mintTunnelToken(env: SaseEnv, sessionId: string, device: DeviceId, now = Date.now()): Promise<string> {
   const exp = now + TOKEN_TTL_MS;

@@ -7,10 +7,7 @@ export interface DlpEnv extends GcpAuthEnv, KmsMacEnv {
   GCP_PROJECT_ID?: string;
   /** KMS key (key-byok-root) that wraps the CRYPTO_DETERMINISTIC token key for content.deidentify. */
   GCP_KMS_ROOT_KEY?: string;
-  /** Dedicated seed for the deterministic token key. Preferred; the router secret is only a legacy fallback. */
-  DLP_TOKEN_KEY_SEED?: string;
-  LAB_ROUTER_SECRET?: string;
-  /** "true" refuses to derive the token key from anything but DLP_TOKEN_KEY_SEED. */
+  /** "true" refuses to derive the token key from anything but the KMS MAC key. */
   CRYPTO_KEYS_FAIL_CLOSED?: string;
   ENVIRONMENT?: string;
   /** "true" = deterministic offline DLP double (CI / Pages fallback / no GCP). */
@@ -102,21 +99,18 @@ async function inspectTextInner(env: DlpEnv, text: string): Promise<InspectResul
   return { findings: sandboxInspect(text).map((f) => ({ ...f, quote: mask(f.quote) })), mode: 'deterministic-sandbox' };
 }
 
-// H7: Domain-separated HKDF from DLP_TOKEN_KEY_SEED. The LAB_ROUTER_SECRET fallback is legacy: it couples router
-// secret rotation to token validity and widens a router-secret leak. CRYPTO_KEYS_FAIL_CLOSED=true refuses it.
+// H7: the token key seed is derived by Cloud KMS (macSign), never stored. Without KMS (CI, tests, Pages fallback) a
+// fixed sandbox seed is used; CRYPTO_KEYS_FAIL_CLOSED=true refuses that, and a production fallback logs a warning.
 let warnedLegacySeed = false;
 async function tokenKeyBytes(env: DlpEnv): Promise<Uint8Array<ArrayBuffer>> {
   const derived = await kmsDerivedSecret(env, 'dlp-token-seed-v1');
   if (derived) return hkdfBytes(derived, '0trust-sase-data-secops', 'dlp-crypto-deterministic-token-key-v1');
-  if (!env.DLP_TOKEN_KEY_SEED) {
-    if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('DLP_TOKEN_KEY_SEED_MISSING');
-    if (env.ENVIRONMENT === 'production' && !warnedLegacySeed) {
-      warnedLegacySeed = true;
-      console.warn('[sase-data-secops] DLP_TOKEN_KEY_SEED is unset; deriving the token key from LAB_ROUTER_SECRET (legacy fallback)');
-    }
+  if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('KMS_MAC_KEY_MISSING');
+  if (env.ENVIRONMENT === 'production' && !warnedLegacySeed) {
+    warnedLegacySeed = true;
+    console.warn('[sase-data-secops] GCP_KMS_MAC_KEY_VERSION is unset; using the sandbox token seed');
   }
-  const seed = env.DLP_TOKEN_KEY_SEED || env.LAB_ROUTER_SECRET || '0trust-sds-sandbox-token-seed';
-  return hkdfBytes(seed, '0trust-sase-data-secops', 'dlp-crypto-deterministic-token-key-v1');
+  return hkdfBytes('0trust-sds-sandbox-token-seed', '0trust-sase-data-secops', 'dlp-crypto-deterministic-token-key-v1');
 }
 
 let wrappedTokenKey: { forKey: string; b64: string } | null = null;

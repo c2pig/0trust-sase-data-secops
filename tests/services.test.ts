@@ -146,15 +146,13 @@ describe('BYOK vault (Cloud KMS root + WebCrypto envelope)', () => {
   });
 });
 
-describe('SASE tunnel key separation', () => {
-  it('prefers the dedicated key and ignores the router secret when it is set', async () => {
-    const a = { SASE_TUNNEL_HMAC_KEY: 'dedicated', LAB_ROUTER_SECRET: 'r1' };
-    const tok = await mintTunnelToken(a, 'sid', 'managed-warp');
-    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'dedicated', LAB_ROUTER_SECRET: 'r2' }, 'sid', tok), true);
-    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'other', LAB_ROUTER_SECRET: 'r1' }, 'sid', tok), false);
+describe('SASE tunnel key', () => {
+  it('fails closed without the KMS MAC key when CRYPTO_KEYS_FAIL_CLOSED=true', async () => {
+    await assert.rejects(mintTunnelToken({ CRYPTO_KEYS_FAIL_CLOSED: 'true' }, 'sid', 'managed-warp'), /KMS_MAC_KEY_MISSING/);
   });
-  it('fails closed without the dedicated key when CRYPTO_KEYS_FAIL_CLOSED=true', async () => {
-    await assert.rejects(mintTunnelToken({ LAB_ROUTER_SECRET: 'r', CRYPTO_KEYS_FAIL_CLOSED: 'true' }, 'sid', 'managed-warp'), /SASE_TUNNEL_HMAC_KEY_MISSING/);
+  it('uses the sandbox key offline (CI double)', async () => {
+    const tok = await mintTunnelToken({}, 'sid', 'managed-warp');
+    assert.equal(await verifyTunnelToken({}, 'sid', tok), true);
   });
 });
 
@@ -164,20 +162,19 @@ describe('KMS-derived keys (no stored secret)', () => {
   const fake = async (_v: string, data: Uint8Array) => new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice().buffer));
   it('mints and verifies tunnel tokens with the KMS-derived key and ignores env keys', async () => {
     setKmsMacSignerForTests(fake);
-    const env = { GCP_KMS_MAC_KEY_VERSION: v, SASE_TUNNEL_HMAC_KEY: 'ignored', CRYPTO_KEYS_FAIL_CLOSED: 'true' };
+    const env = { GCP_KMS_MAC_KEY_VERSION: v, CRYPTO_KEYS_FAIL_CLOSED: 'true' };
     const tok = await mintTunnelToken(env, 'sid', 'managed-warp');
-    assert.equal(await verifyTunnelToken({ GCP_KMS_MAC_KEY_VERSION: v, SASE_TUNNEL_HMAC_KEY: 'different' }, 'sid', tok), true);
-    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'ignored' }, 'sid', tok), false);
+    assert.equal(await verifyTunnelToken({ GCP_KMS_MAC_KEY_VERSION: v }, 'sid', tok), true);
+    assert.equal(await verifyTunnelToken({}, 'sid', tok), false);
   });
   it('fails closed when KMS errors and CRYPTO_KEYS_FAIL_CLOSED=true', async () => {
     setKmsMacSignerForTests(async () => { throw new Error('GCP_KMS_MAC_SIGN_HTTP_403'); });
     await assert.rejects(mintTunnelToken({ GCP_KMS_MAC_KEY_VERSION: v, CRYPTO_KEYS_FAIL_CLOSED: 'true' }, 'sid', 'managed-warp'), /GCP_KMS_MAC_SIGN_HTTP_403/);
   });
-  it('falls back to the dedicated key when KMS errors and not fail-closed', async () => {
+  it('falls back to the sandbox key when KMS errors and not fail-closed', async () => {
     setKmsMacSignerForTests(async () => { throw new Error('boom'); });
-    const env = { GCP_KMS_MAC_KEY_VERSION: v, SASE_TUNNEL_HMAC_KEY: 'dedicated' };
-    const tok = await mintTunnelToken(env, 'sid', 'managed-warp');
-    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'dedicated' }, 'sid', tok), true);
+    const tok = await mintTunnelToken({ GCP_KMS_MAC_KEY_VERSION: v }, 'sid', 'managed-warp');
+    assert.equal(await verifyTunnelToken({}, 'sid', tok), true);
   });
 });
 
@@ -187,7 +184,6 @@ describe('SASE zero-ingress origin', () => {
     const tok = await mintTunnelToken(env, 'sid', 'managed-warp');
     assert.equal(await verifyTunnelToken(env, 'sid', tok), true);
     assert.equal(await verifyTunnelToken(env, 'sid2', tok), false);
-    assert.equal(await verifyTunnelToken({ LAB_ROUTER_SECRET: 'other' }, 'sid', tok), false);
     assert.equal(await verifyTunnelToken(env, 'sid', tok, Date.now() + 120_000), false);
     assert.equal((await privateOrigin(env, 'sid', null)).status, 401);
     assert.equal((await accessPrivateApp(env, { requireDevicePosture: true, sinkholeShadowAi: false }, 'sid', 'byod')).httpStatus, 403);

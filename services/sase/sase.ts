@@ -10,10 +10,7 @@ import { hmacSha256Hex, safeEqual } from '../shared/crypto.ts';
 import { kmsDerivedSecret, type KmsMacEnv } from '../shared/kmsMac.ts';
 
 export interface SaseEnv extends KmsMacEnv {
-  /** Dedicated HMAC key for tunnel tokens. Preferred; the router secret is only a legacy fallback. */
-  SASE_TUNNEL_HMAC_KEY?: string;
-  LAB_ROUTER_SECRET?: string;
-  /** "true" refuses to derive the tunnel key from anything but SASE_TUNNEL_HMAC_KEY. */
+  /** "true" refuses to run without the KMS MAC key. */
   CRYPTO_KEYS_FAIL_CLOSED?: string;
   ENVIRONMENT?: string;
 }
@@ -34,22 +31,19 @@ const TOKEN_TTL_MS = 60_000;
 let warnedLegacyKey = false;
 
 /**
- * Preferred source: a key derived by Cloud KMS (GCP_KMS_MAC_KEY_VERSION), nothing stored. Then the dedicated secret,
- * then the legacy router-secret fallback.
- * The tunnel signing key is separate from LAB_ROUTER_SECRET so rotating the router secret cannot invalidate
- * tunnel tokens and a router-secret leak cannot forge them. The legacy fallback stays until the dedicated
- * secret is provisioned (scripts/set-crypto-keys.sh); set CRYPTO_KEYS_FAIL_CLOSED=true to refuse it.
+ * The tunnel signing key is derived by Cloud KMS (GCP_KMS_MAC_KEY_VERSION, macSign), so it is never stored and is
+ * separate from LAB_ROUTER_SECRET. Without KMS (CI, tests, Pages fallback) a fixed sandbox key is used; with
+ * CRYPTO_KEYS_FAIL_CLOSED=true a missing KMS key is an error, and a production fallback logs a warning.
  */
 export const tunnelKey = async (env: SaseEnv): Promise<string> => {
   const derived = await kmsDerivedSecret(env, 'sase-tunnel-hmac-v1');
   if (derived) return `sase-tunnel|${derived}`;
-  if (env.SASE_TUNNEL_HMAC_KEY) return `sase-tunnel|${env.SASE_TUNNEL_HMAC_KEY}`;
-  if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('SASE_TUNNEL_HMAC_KEY_MISSING');
+  if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('KMS_MAC_KEY_MISSING');
   if (env.ENVIRONMENT === 'production' && !warnedLegacyKey) {
     warnedLegacyKey = true;
-    console.warn('[sase-data-secops] SASE_TUNNEL_HMAC_KEY is unset; deriving the tunnel key from LAB_ROUTER_SECRET (legacy fallback)');
+    console.warn('[sase-data-secops] GCP_KMS_MAC_KEY_VERSION is unset; using the sandbox tunnel key');
   }
-  return `sase-tunnel|${env.LAB_ROUTER_SECRET || '0trust-sds-sandbox-tunnel-key'}`;
+  return 'sase-tunnel|0trust-sds-sandbox-tunnel-key';
 };
 
 export async function mintTunnelToken(env: SaseEnv, sessionId: string, device: DeviceId, now = Date.now()): Promise<string> {

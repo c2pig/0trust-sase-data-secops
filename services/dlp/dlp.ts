@@ -1,4 +1,4 @@
-import { getGcpAccessToken, type GcpAuthEnv, tracedFetch } from '@c2pig/lab-runtime';
+import { getGcpAccessToken, type GcpAuthEnv, tracedFetch, withModule } from '@c2pig/lab-runtime';
 import { PII_FIELDS, type DlpFinding, type DlpMode, type KycRecordInput, type PiiField } from '../../src/contracts/sdsContract.ts';
 import { fromB64, hkdfBytes, hmacSha256Hex, toB64, toB64Url } from '../shared/crypto.ts';
 
@@ -70,7 +70,7 @@ export interface InspectResult {
 }
 
 /** content.inspect over free text. Quotes are masked before they leave this function. */
-export async function inspectText(env: DlpEnv, text: string): Promise<InspectResult> {
+async function inspectTextInner(env: DlpEnv, text: string): Promise<InspectResult> {
   const mask = (q: string) => (q.length > 8 ? `${q.slice(0, 4)}${'•'.repeat(Math.min(12, q.length - 8))}${q.slice(-4)}` : '••••');
   if (useRealDlp(env)) {
     try {
@@ -149,7 +149,7 @@ export interface DeidentifyResult {
  * content.deidentify (recordTransformations · cryptoDeterministicConfig, KMS-wrapped key) over the PII columns.
  * Same input -> same tok_* (joinable for BI) without exposing the raw value.
  */
-export async function deidentifyPii(env: DlpEnv, record: Pick<KycRecordInput, PiiField>): Promise<DeidentifyResult> {
+async function deidentifyPiiInner(env: DlpEnv, record: Pick<KycRecordInput, PiiField>): Promise<DeidentifyResult> {
   if (useRealDlp(env) && env.GCP_KMS_ROOT_KEY?.trim()) {
     try {
       const raw = await dlpCall(env, 'deidentify', {
@@ -192,4 +192,14 @@ async function sandboxTokens(env: DlpEnv, record: Pick<KycRecordInput, PiiField>
 /** Test hook. */
 export function resetDlpCacheForTests(): void {
   wrappedTokenKey = null;
+}
+
+/** Module-level span for the service map. */
+export function inspectText(...args: Parameters<typeof inspectTextInner>) {
+  return withModule('dlp', () => inspectTextInner(...args));
+}
+
+/** Module-level span for the service map. */
+export function deidentifyPii(...args: Parameters<typeof deidentifyPiiInner>) {
+  return withModule('dlp', () => deidentifyPiiInner(...args));
 }

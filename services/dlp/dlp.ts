@@ -1,8 +1,9 @@
 import { getGcpAccessToken, type GcpAuthEnv, tracedFetch, withModule } from '@c2pig/lab-runtime';
 import { PII_FIELDS, type DlpFinding, type DlpMode, type KycRecordInput, type PiiField } from '../../src/contracts/sdsContract.ts';
+import { kmsDerivedSecret, type KmsMacEnv } from '../shared/kmsMac.ts';
 import { fromB64, hkdfBytes, hmacSha256Hex, toB64, toB64Url } from '../shared/crypto.ts';
 
-export interface DlpEnv extends GcpAuthEnv {
+export interface DlpEnv extends GcpAuthEnv, KmsMacEnv {
   GCP_PROJECT_ID?: string;
   /** KMS key (key-byok-root) that wraps the CRYPTO_DETERMINISTIC token key for content.deidentify. */
   GCP_KMS_ROOT_KEY?: string;
@@ -105,6 +106,8 @@ async function inspectTextInner(env: DlpEnv, text: string): Promise<InspectResul
 // secret rotation to token validity and widens a router-secret leak. CRYPTO_KEYS_FAIL_CLOSED=true refuses it.
 let warnedLegacySeed = false;
 async function tokenKeyBytes(env: DlpEnv): Promise<Uint8Array<ArrayBuffer>> {
+  const derived = await kmsDerivedSecret(env, 'dlp-token-seed-v1');
+  if (derived) return hkdfBytes(derived, '0trust-sase-data-secops', 'dlp-crypto-deterministic-token-key-v1');
   if (!env.DLP_TOKEN_KEY_SEED) {
     if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('DLP_TOKEN_KEY_SEED_MISSING');
     if (env.ENVIRONMENT === 'production' && !warnedLegacySeed) {

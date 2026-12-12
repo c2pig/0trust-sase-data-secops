@@ -7,8 +7,9 @@ import {
   type SasePolicies
 } from '../../src/contracts/sdsContract.ts';
 import { hmacSha256Hex, safeEqual } from '../shared/crypto.ts';
+import { kmsDerivedSecret, type KmsMacEnv } from '../shared/kmsMac.ts';
 
-export interface SaseEnv {
+export interface SaseEnv extends KmsMacEnv {
   /** Dedicated HMAC key for tunnel tokens. Preferred; the router secret is only a legacy fallback. */
   SASE_TUNNEL_HMAC_KEY?: string;
   LAB_ROUTER_SECRET?: string;
@@ -33,11 +34,15 @@ const TOKEN_TTL_MS = 60_000;
 let warnedLegacyKey = false;
 
 /**
+ * Preferred source: a key derived by Cloud KMS (GCP_KMS_MAC_KEY_VERSION), nothing stored. Then the dedicated secret,
+ * then the legacy router-secret fallback.
  * The tunnel signing key is separate from LAB_ROUTER_SECRET so rotating the router secret cannot invalidate
  * tunnel tokens and a router-secret leak cannot forge them. The legacy fallback stays until the dedicated
  * secret is provisioned (scripts/set-crypto-keys.sh); set CRYPTO_KEYS_FAIL_CLOSED=true to refuse it.
  */
-export const tunnelKey = (env: SaseEnv): string => {
+export const tunnelKey = async (env: SaseEnv): Promise<string> => {
+  const derived = await kmsDerivedSecret(env, 'sase-tunnel-hmac-v1');
+  if (derived) return `sase-tunnel|${derived}`;
   if (env.SASE_TUNNEL_HMAC_KEY) return `sase-tunnel|${env.SASE_TUNNEL_HMAC_KEY}`;
   if (env.CRYPTO_KEYS_FAIL_CLOSED === 'true') throw new Error('SASE_TUNNEL_HMAC_KEY_MISSING');
   if (env.ENVIRONMENT === 'production' && !warnedLegacyKey) {
@@ -50,7 +55,7 @@ export const tunnelKey = (env: SaseEnv): string => {
 export async function mintTunnelToken(env: SaseEnv, sessionId: string, device: DeviceId, now = Date.now()): Promise<string> {
   const exp = now + TOKEN_TTL_MS;
   const payload = `${sessionId}.${device}.${exp}`;
-  return `${payload}.${await hmacSha256Hex(tunnelKey(env), payload)}`;
+  return `${payload}.${await hmacSha256Hex(await tunnelKey(env), payload)}`;
 }
 
 export async function verifyTunnelToken(env: SaseEnv, sessionId: string, token: string | null, now = Date.now()): Promise<boolean> {
@@ -59,7 +64,7 @@ export async function verifyTunnelToken(env: SaseEnv, sessionId: string, token: 
   if (parts.length !== 4) return false;
   const [sid, device, exp, mac] = parts;
   if (sid !== sessionId || !(device in DEVICES) || Number(exp) < now) return false;
-  return safeEqual(mac, await hmacSha256Hex(tunnelKey(env), `${sid}.${device}.${exp}`));
+  return safeEqual(mac, await hmacSha256Hex(await tunnelKey(env), `${sid}.${device}.${exp}`));
 }
 
 /** The private ERP origin. Without a valid tunnel token it is unreachable (401 ORIGIN_IAM_LOCKED). */

@@ -8,6 +8,7 @@ import { evaluateCondition, evaluateCorrelation, matchRule } from '../services/s
 import { BASE_RULES, CORRELATIONS } from '../services/sigma/rules.ts';
 import { dispatchTinesStory, signBody } from '../services/soar/tines.ts';
 import { fromB64, toB64 } from '../services/shared/crypto.ts';
+import { setKmsMacSignerForTests } from '../services/shared/kmsMac.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -154,6 +155,29 @@ describe('SASE tunnel key separation', () => {
   });
   it('fails closed without the dedicated key when CRYPTO_KEYS_FAIL_CLOSED=true', async () => {
     await assert.rejects(mintTunnelToken({ LAB_ROUTER_SECRET: 'r', CRYPTO_KEYS_FAIL_CLOSED: 'true' }, 'sid', 'managed-warp'), /SASE_TUNNEL_HMAC_KEY_MISSING/);
+  });
+});
+
+describe('KMS-derived keys (no stored secret)', () => {
+  afterEach(() => setKmsMacSignerForTests(null));
+  const v = 'projects/p/locations/l/keyRings/r/cryptoKeys/key-sase-mac/cryptoKeyVersions/1';
+  const fake = async (_v: string, data: Uint8Array) => new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice().buffer));
+  it('mints and verifies tunnel tokens with the KMS-derived key and ignores env keys', async () => {
+    setKmsMacSignerForTests(fake);
+    const env = { GCP_KMS_MAC_KEY_VERSION: v, SASE_TUNNEL_HMAC_KEY: 'ignored', CRYPTO_KEYS_FAIL_CLOSED: 'true' };
+    const tok = await mintTunnelToken(env, 'sid', 'managed-warp');
+    assert.equal(await verifyTunnelToken({ GCP_KMS_MAC_KEY_VERSION: v, SASE_TUNNEL_HMAC_KEY: 'different' }, 'sid', tok), true);
+    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'ignored' }, 'sid', tok), false);
+  });
+  it('fails closed when KMS errors and CRYPTO_KEYS_FAIL_CLOSED=true', async () => {
+    setKmsMacSignerForTests(async () => { throw new Error('GCP_KMS_MAC_SIGN_HTTP_403'); });
+    await assert.rejects(mintTunnelToken({ GCP_KMS_MAC_KEY_VERSION: v, CRYPTO_KEYS_FAIL_CLOSED: 'true' }, 'sid', 'managed-warp'), /GCP_KMS_MAC_SIGN_HTTP_403/);
+  });
+  it('falls back to the dedicated key when KMS errors and not fail-closed', async () => {
+    setKmsMacSignerForTests(async () => { throw new Error('boom'); });
+    const env = { GCP_KMS_MAC_KEY_VERSION: v, SASE_TUNNEL_HMAC_KEY: 'dedicated' };
+    const tok = await mintTunnelToken(env, 'sid', 'managed-warp');
+    assert.equal(await verifyTunnelToken({ SASE_TUNNEL_HMAC_KEY: 'dedicated' }, 'sid', tok), true);
   });
 });
 

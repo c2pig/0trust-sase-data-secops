@@ -23,6 +23,7 @@ import { OpsPane, type LastResult, type OpsGroup } from '../components/sds/OpsPa
 import { GuidedMode } from '../guided/shell/GuidedMode.tsx';
 import { GuidedLocatedBanner, GuidedMissionCards, GuidedModeSwitch } from '../guided/shell/GuidedChrome.tsx';
 import { useGuidedFlow } from '../guided/shell/useGuidedFlow.ts';
+import { requestFailedResult } from '../guided/shell/guidedTypes.ts';
 import { startSdsTour } from '../guided/sdsTour.ts';
 import { SDS_MISSIONS, type SdsStep } from '../guided/sdsMissions.ts';
 
@@ -164,7 +165,9 @@ export const SdsPage: React.FC = () => {
     openTour: startSdsTour
   });
 
-  const runGuidedStep = async (step: SdsStep) => {
+  const runGuidedStep = (step: SdsStep) => guided.guard(step, () => runGuidedStepRaw(step));
+
+  const runGuidedStepRaw = async (step: SdsStep) => {
     const run = step.run;
     setBusy(true);
     try {
@@ -197,7 +200,11 @@ export const SdsPage: React.FC = () => {
         return;
       }
       const { status, data } = await call(path, body);
-      if (!data) return;
+      // A body without an outcome code is a gateway or login error, not a decision of the lab.
+      if (!data || (status >= 400 && !data.outcomeCode)) {
+        guided.record(step, requestFailedResult(data ? new Error(`HTTP ${status}`) : undefined));
+        return;
+      }
       if (run.type === 'dataset') setBiRows((data.rows as Array<Record<string, string>>) ?? []);
       if (run.type === 'readTenants') setTenantReads((data.results as TenantReadResult[]) ?? null);
       const httpStatus = data.httpStatus ?? status;

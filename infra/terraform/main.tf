@@ -89,6 +89,25 @@ resource "google_kms_crypto_key" "shred_receipt_signer" {
   }
 }
 
+# HMAC key: the runtime derives the tunnel HMAC key and the DLP token seed with macSign (pinned version), so neither
+# lives in Secret Manager. Key material never leaves KMS.
+resource "google_kms_crypto_key" "mac" {
+  name     = "key-sase-mac"
+  key_ring = google_kms_key_ring.sase_data_secops.id
+  purpose  = "MAC"
+
+  version_template {
+    algorithm        = "HMAC_SHA256"
+    protection_level = "SOFTWARE"
+  }
+
+  labels = {
+    managed-by  = "terraform"
+    environment = var.environment
+    lab         = "sase-data-secops"
+  }
+}
+
 # ==============================================================================
 # Plane 2 · SASE / DLP / BYOK / Sigma / SOAR API (zerotrust-lab-sase-data-secops · min=0)
 # Entry service called by 0trust-lab-router (CLOUD_RUN_ORIGIN_SASE_DATA_SECOPS).
@@ -112,6 +131,7 @@ module "cloud_run_lab" {
       GCP_REGION               = var.gcp_region
       GCP_KMS_ROOT_KEY         = google_kms_crypto_key.byok_root.id
       GCP_KMS_SIGN_KEY_VERSION = local.shred_signer_key_version_id
+      GCP_KMS_MAC_KEY_VERSION  = "${google_kms_crypto_key.mac.id}/cryptoKeyVersions/1"
       KMS_SANDBOX_FALLBACK     = "false"
       DLP_SANDBOX_FALLBACK     = "false"
     },
@@ -132,6 +152,12 @@ module "cloud_run_lab" {
 resource "google_kms_crypto_key_iam_member" "runtime_byok_root" {
   crypto_key_id = google_kms_crypto_key.byok_root.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:${module.cloud_run_lab.service_account_email}"
+}
+
+resource "google_kms_crypto_key_iam_member" "runtime_mac" {
+  crypto_key_id = google_kms_crypto_key.mac.id
+  role          = "roles/cloudkms.signerVerifier"
   member        = "serviceAccount:${module.cloud_run_lab.service_account_email}"
 }
 

@@ -69,27 +69,27 @@ export const OpsPane: React.FC<OpsPaneProps> = (p) => {
   const d = DEVICES[device];
 
   return (
-    <section className="sds-pane" aria-label="Op/Eng Task Screen">
-      <header className="sds-pane-header is-ops-header">
+    <section className="wb-pane" aria-label="Op/Eng Task Screen">
+      <header className="wb-pane-header wb-pane-header--ops">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {group === 'sase' ? <Laptop size={18} /> : group === 'data' ? <Database size={18} /> : <Globe size={18} />}
+          {group === 'sase' ? <Laptop size={18} style={{ color: 'var(--surface-header-ops-accent)', flexShrink: 0 }} /> : group === 'data' ? <Database size={18} style={{ color: 'var(--surface-header-ops-accent)', flexShrink: 0 }} /> : <Globe size={18} style={{ color: 'var(--surface-header-ops-accent)', flexShrink: 0 }} />}
           <div>
-            <div className="sds-title">Op/Eng Task Screen</div>
-            <div className="sds-muted">
+            <div className="wb-pane-title">Op/Eng Task Screen</div>
+            <div className="wb-pane-subtitle">
               {group === 'sase' && `${PERSONAS.samira.name} · ${PERSONAS.samira.role}`}
               {group === 'data' && `${PERSONAS.meiling.name} (KYC) · ${PERSONAS.devon.name} (BI / LLM)`}
               {group === 'auth' && `${PERSONAS.tyler.name} (Tokyo) vs ${PERSONAS.actor.name}`}
             </div>
           </div>
         </div>
-        <div className="sds-persona-tabs">
+        <div className="ds-segmented sds-persona-tabs" role="group" aria-label="Task Screen Persona Group" style={{ flexShrink: 0 }}>
           {GROUPS.map((g) => (
-            <button key={g.id} type="button" data-focus={`group:${g.id}`} className={`sds-chip-btn ${group === g.id ? 'is-active' : ''}`} onClick={() => { setGroup(g.id); p.onClearLast?.(); }}>{g.label}</button>
+            <button key={g.id} type="button" data-focus={`group:${g.id}`} aria-pressed={group === g.id} className={`ds-segmented-btn ${group === g.id ? 'is-active' : ''}`} onClick={() => { setGroup(g.id); p.onClearLast?.(); }}>{g.label}</button>
           ))}
         </div>
       </header>
 
-      <div className="sds-pane-body">
+      <div className="wb-pane-body">
         {/* Fixed-height slot: the banner appears and disappears without moving the buttons below it. */}
         <div style={{ minHeight: 76 }}>
           {p.last ? (

@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Columns2, Monitor, RotateCcw, Shield } from 'lucide-react';
-import { RoleSwitcherBar, XRayTelemetryDrawer, useVerifiedUser, type ObservabilitySpan, type RoleSeatItem } from '@c2pig/lab-shell';
+import {
+  RoleSwitcherBar,
+  SegmentedControl,
+  WorkbenchHeader,
+  XRayTelemetryDrawer,
+  useVerifiedUser,
+  type ObservabilitySpan,
+  type RoleSeatItem
+} from '@c2pig/lab-shell';
 import {
   API_PREFIX,
   EMPTY_AUDIT,
@@ -229,26 +237,46 @@ export const SdsPage: React.FC = () => {
   const showSec = viewMode !== 'ops';
 
   return (
-    <div className="sds-shell">
-      <header className="sds-topbar">
-        <div className="sds-topbar-left">
-          <Shield size={20} style={{ color: 'var(--accent-primary)' }} />
-          <span style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)' }}>Security Operations · Protect data and respond fast</span>
-        </div>
-        <div className="sds-topbar-right">
-          <GuidedModeSwitch mode={guided.mode} onChange={guided.setMode} onTour={() => startSdsTour(guided.mode)} />
-          {guided.mode === 'free' && (<>
-          <div className="sds-segmented sds-desktop-toggle" role="group" aria-label="Workspace layout mode">
-            {([['split', Columns2, 'Split View'], ['ops', Monitor, 'Task Screen Only'], ['control-plane', Shield, 'Control Plane Only']] as const).map(([id, Icon, label]) => (
-              <button key={id} type="button" className={`sds-segmented-btn ${viewMode === id ? 'is-active' : ''}`} onClick={() => setViewMode(id)}>
-                <Icon size={14} /><span>{label}</span>
-              </button>
-            ))}
-          </div>
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onReset}><RotateCcw size={14} /><span>Reset Session</span></button>
-          </>)}
-        </div>
-      </header>
+    <div className="wb-shell">
+      <WorkbenchHeader
+        title="Security Operations · Protect data and respond fast"
+        icon={<Shield size={18} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />}
+        backHref="/"
+        backLabel="All Labs"
+        actions={
+          <>
+            <GuidedModeSwitch
+              mode={guided.mode}
+              onChange={guided.setMode}
+              onTour={() => startSdsTour(guided.mode)}
+            />
+            {guided.mode === 'self-drive' && (
+              <>
+                <SegmentedControl<ViewMode>
+                  className="wb-desktop-only"
+                  ariaLabel="Workspace layout mode"
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { id: 'split', label: 'Split View', icon: <Columns2 size={14} /> },
+                    { id: 'ops', label: 'Task Screen', icon: <Monitor size={14} /> },
+                    { id: 'control-plane', label: 'Control Plane', icon: <Shield size={14} /> }
+                  ]}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={busy}
+                  onClick={onReset}
+                >
+                  <RotateCcw size={13} />
+                  <span>Reset Session</span>
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
       {guided.mode === 'guided' ? (
         <GuidedMode
@@ -266,54 +294,59 @@ export const SdsPage: React.FC = () => {
           onLocate={guided.locate}
           onNextMission={guided.nextMission}
           onRestartMission={guided.restartMission}
-          onOpenFreeStyle={() => guided.setMode('free')}
+          onOpenSelfDrive={() => guided.setMode('self-drive')}
           onReplay={guided.replay}
         />
       ) : (
-      <>
-      <GuidedMissionCards missions={SDS_MISSIONS} earned={guided.earned} />
-      {guided.located && <GuidedLocatedBanner from={guided.located.from} onBack={() => guided.setMode('guided')} />}
+        <>
+          <GuidedMissionCards missions={SDS_MISSIONS} earned={guided.earned} onLocateStep={guided.locate} />
+          {guided.located && <GuidedLocatedBanner from={guided.located.from} onBack={() => guided.setMode('guided')} />}
 
-      <div className="sds-mobile-switcher">
-        <RoleSwitcherBar seats={seats} activeSeatId={mobileSeat} onSelectSeat={setMobileSeat} currentUserName={verifiedUser.name} ariaLabel="Switch between the Task Screen and the Security Control Plane" />
-      </div>
+          <div className="wb-container wb-mobile-switcher">
+            <RoleSwitcherBar
+              seats={seats}
+              activeSeatId={mobileSeat}
+              onSelectSeat={setMobileSeat}
+              currentUserName={verifiedUser.name}
+              ariaLabel="Switch between the Task Screen and the Security Control Plane"
+            />
+          </div>
 
-      <main className="sds-workspace">
-        <div className={viewMode === 'split' ? 'sds-split-grid' : 'sds-single-grid'}>
-          {showOps && (
-            <div className={mobileSeat === 'ops' ? '' : 'hidden-mobile'}>
-              <OpsPane
-                group={group} onGroup={setGroup} device={device} onDevice={setDevice}
-                onClearLast={() => setLast(null)}
-                state={state} busy={busy} last={last} biRows={biRows} tenantReads={tenantReads}
-                onAccess={(device: DeviceId) => op(`Samira → erp.fincore.internal (${device})`, '/sase/access', { device })}
-                onDirectOrigin={() => op('Samira → origin URL (no tunnel)', '/sase/origin-direct', {})}
-                onDns={(device: DeviceId, query: DnsQuery) => op(`DNS ${query}`, '/sase/dns', { device, query })}
-                onKyc={(fixtureId: KycFixtureId) => op('Mei-Ling → KYC submit', '/dlp/kyc', { fixtureId })}
-                onReadDataset={() => op('Devon → BI / LLM dataset', '/bi/dataset', {}, (d) => setBiRows((d.rows as Array<Record<string, string>>) ?? []))}
-                onErasure={(tenantId: TenantId) => op(`Mei-Ling → erasure request ${tenantId}`, '/vault/erasure', { tenantId })}
-                onReadTenants={() => op('Devon → cross-tenant ledger query', '/vault/read', {}, (d) => setTenantReads((d.results as TenantReadResult[]) ?? null))}
-                onTyler={(actionId: TylerActionId) => op(`Tyler → ${actionId}`, '/auth/tyler', { actionId })}
-                onActor={(actionId: ActorActionId) => op(`External actor → ${actionId}`, '/auth/actor', { actionId })}
-              />
+          <main className="wb-container wb-workspace">
+            <div className={viewMode === 'split' ? 'wb-split-grid' : 'wb-single-grid'}>
+              {showOps && (
+                <div className={mobileSeat === 'ops' ? '' : 'wb-hidden-mobile'}>
+                  <OpsPane
+                    group={group} onGroup={setGroup} device={device} onDevice={setDevice}
+                    onClearLast={() => setLast(null)}
+                    state={state} busy={busy} last={last} biRows={biRows} tenantReads={tenantReads}
+                    onAccess={(device: DeviceId) => op(`Samira → erp.fincore.internal (${device})`, '/sase/access', { device })}
+                    onDirectOrigin={() => op('Samira → origin URL (no tunnel)', '/sase/origin-direct', {})}
+                    onDns={(device: DeviceId, query: DnsQuery) => op(`DNS ${query}`, '/sase/dns', { device, query })}
+                    onKyc={(fixtureId: KycFixtureId) => op('Mei-Ling → KYC submit', '/dlp/kyc', { fixtureId })}
+                    onReadDataset={() => op('Devon → BI / LLM dataset', '/bi/dataset', {}, (d) => setBiRows((d.rows as Array<Record<string, string>>) ?? []))}
+                    onErasure={(tenantId: TenantId) => op(`Mei-Ling → erasure request ${tenantId}`, '/vault/erasure', { tenantId })}
+                    onReadTenants={() => op('Devon → cross-tenant ledger query', '/vault/read', {}, (d) => setTenantReads((d.results as TenantReadResult[]) ?? null))}
+                    onTyler={(actionId: TylerActionId) => op(`Tyler → ${actionId}`, '/auth/tyler', { actionId })}
+                    onActor={(actionId: ActorActionId) => op(`External actor → ${actionId}`, '/auth/actor', { actionId })}
+                  />
+                </div>
+              )}
+              {showSec && (
+                <div className={mobileSeat === 'sec' ? '' : 'wb-hidden-mobile'}>
+                  <ControlPlane
+                    state={state} secName={verifiedUser.name} tab={tab} onTab={setTab} busy={busy} rules={rules}
+                    onPolicy={(patch: PolicyPatch) => sec('/policy', { policies: patch })}
+                    onKeyScope={(keyScope: KeyScope) => sec('/vault/scope', { keyScope })}
+                    onShred={(erasureId: string) => sec('/vault/shred', { erasureId })}
+                    onRunStory={(alertId: string) => sec('/soar/run', { alertId })}
+                    onInspect={setInspected}
+                  />
+                </div>
+              )}
             </div>
-          )}
-          {showSec && (
-            <div className={mobileSeat === 'sec' ? '' : 'hidden-mobile'}>
-              <ControlPlane
-                state={state} secName={verifiedUser.name} tab={tab} onTab={setTab} busy={busy} rules={rules}
-                onPolicy={(patch: PolicyPatch) => sec('/policy', { policies: patch })}
-                onKeyScope={(keyScope: KeyScope) => sec('/vault/scope', { keyScope })}
-                onShred={(erasureId: string) => sec('/vault/shred', { erasureId })}
-                onRunStory={(alertId: string) => sec('/soar/run', { alertId })}
-                onInspect={setInspected}
-              />
-            </div>
-          )}
-        </div>
-      </main>
-
-      </>
+          </main>
+        </>
       )}
 
       <ForensicDrawer item={inspected} onClose={() => setInspected(null)} />

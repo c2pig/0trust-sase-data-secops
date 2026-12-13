@@ -8,7 +8,7 @@ output "cloud_run_service_url" {
 }
 
 output "kms_byok_root_key_id" {
-  value       = google_kms_crypto_key.byok_root.id
+  value       = module.kms_signer.key_ids["byok_root"]
   description = "Cloud KMS root key that wraps tenant KEKs and the DLP token key."
 }
 

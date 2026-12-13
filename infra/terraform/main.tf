@@ -97,41 +97,6 @@ module "kms_signer" {
   depends_on = [google_project_service.lab_apis]
 }
 
-moved {
-  from = google_kms_key_ring.sase_data_secops
-  to   = module.kms_signer.google_kms_key_ring.this
-}
-
-moved {
-  from = google_kms_crypto_key.byok_root
-  to   = module.kms_signer.google_kms_crypto_key.this["byok_root"]
-}
-
-moved {
-  from = google_kms_crypto_key.shred_receipt_signer
-  to   = module.kms_signer.google_kms_crypto_key.this["shred_receipt_signer"]
-}
-
-moved {
-  from = google_kms_crypto_key.mac
-  to   = module.kms_signer.google_kms_crypto_key.this["mac"]
-}
-
-moved {
-  from = google_kms_crypto_key_iam_member.runtime_byok_root
-  to   = module.kms_signer.google_kms_crypto_key_iam_member.bindings["byok-root"]
-}
-
-moved {
-  from = google_kms_crypto_key_iam_member.runtime_shred_signer
-  to   = module.kms_signer.google_kms_crypto_key_iam_member.bindings["shred-signer"]
-}
-
-moved {
-  from = google_kms_crypto_key_iam_member.runtime_mac
-  to   = module.kms_signer.google_kms_crypto_key_iam_member.bindings["mac"]
-}
-
 # ==============================================================================
 # Plane 2 · SASE / DLP / BYOK / Sigma / SOAR API (zerotrust-lab-sase-data-secops · min=0)
 # Entry service called by 0trust-lab-router (CLOUD_RUN_ORIGIN_SASE_DATA_SECOPS).

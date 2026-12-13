@@ -229,7 +229,7 @@ export const SdsPage: React.FC = () => {
 
   const alerts = state.alerts.filter((a) => a.status === 'NEW').length + state.erasures.filter((e) => e.status === 'PENDING_DPO').length;
   const seats: RoleSeatItem<MobileSeat>[] = [
-    { id: 'ops', name: 'Samira / Mei-Ling / Devon / Tyler', roleLabel: 'Op/Eng · Task Screen', appLabel: 'WARP Laptop + KYC/BI + Treasury' },
+    { id: 'ops', name: 'Task Screen (4)', roleLabel: 'Op/Eng · Task Screen', appLabel: 'WARP Laptop + KYC/BI + Treasury' },
     { id: 'sec', name: verifiedUser.name || 'Security team', roleLabel: 'Sec Role Control Plane', appLabel: 'Cloudflare One + DLP/KMS + Splunk/Tines', isAssignedSecurityRole: true,
       badge: alerts > 0 ? { text: `${alerts} Pending`, tone: 'crimson', pulse: true } : null }
   ];

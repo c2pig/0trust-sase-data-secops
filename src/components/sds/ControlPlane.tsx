@@ -1,6 +1,6 @@
 import React from 'react';
 import { KeyRound, Radar, Shield, Workflow } from 'lucide-react';
-import { StatusBadge } from '@c2pig/lab-shell';
+import { StatusBadge, SurfaceCard } from '@c2pig/lab-shell';
 import {
   SEC_PERSONAS,
   TENANTS,
@@ -86,10 +86,9 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
               <div className="sds-title">Access · application erp.fincore.internal</div>
               <Toggle focus="policy:requireDevicePosture" checked={p.sase.requireDevicePosture} disabled={busy} onChange={(v) => onPolicy({ sase: { requireDevicePosture: v } })} title="Require device posture" code="warp && disk_encryption && os >= min && managed" detail="Unmanaged devices are denied before a tunnel token is minted, so the private origin is never reached." />
             </div>
-            <div className="sds-card">
-              <div className="sds-title">Gateway · DNS policies</div>
+            <SurfaceCard title="Gateway · DNS policies">
               <Toggle focus="policy:sinkholeShadowAi" checked={p.sase.sinkholeShadowAi} disabled={busy} onChange={(v) => onPolicy({ sase: { sinkholeShadowAi: v } })} title="Block category: Unapproved AI / Data Upload" code="dns.content_category in {AI_UPLOAD} → block (0.0.0.0)" detail="Shadow-AI upload domains resolve to the sinkhole. Approved developer tools keep resolving." />
-            </div>
+            </SurfaceCard>
             <div className="sds-card">
               <div className="sds-title">Access logs</div>
               {state.accessLog.length === 0 && <div className="sds-muted">No access requests yet.</div>}
@@ -122,32 +121,42 @@ export const ControlPlane: React.FC<ControlPlaneProps> = ({ state, secName, tab,
               <Toggle focus="policy:inspectSecrets" checked={p.data.inspectSecrets} disabled={busy} onChange={(v) => onPolicy({ data: { inspectSecrets: v } })} title="Inspect intake for credentials" code="content.inspect · AWS_CREDENTIALS + AWS_ACCESS_KEY_ID" detail="Blocks submissions that carry secrets (403) and quarantines existing BI rows that match." />
               <Toggle focus="policy:deidentifyPii" checked={p.data.deidentifyPii} disabled={busy} onChange={(v) => onPolicy({ data: { deidentifyPii: v } })} title="Tokenize PII before BI / LLM" code="content.deidentify · CRYPTO_DETERMINISTIC (KMS-wrapped) → tok_*" detail="Deterministic tokens keep joins working for analytics without exposing raw values. Existing rows are re-tokenized." />
             </div>
-            <div className="sds-card">
-              <div className="sds-row">
-                <span className="sds-title"><KeyRound size={14} /> BYOK key hierarchy · generation {state.vault.generation}</span>
-                <StatusBadge tone={state.vault.keyScope === 'per-tenant-kek' ? 'allowed' : 'warn'} size="sm">{state.vault.keyScope}</StatusBadge>
-              </div>
+            <SurfaceCard
+              title={`BYOK key hierarchy · generation ${state.vault.generation}`}
+              actions={
+                <StatusBadge tone={state.vault.keyScope === 'per-tenant-kek' ? 'allowed' : 'warn'} size="sm">
+                  {state.vault.keyScope}
+                </StatusBadge>
+              }
+            >
               <div className="sds-muted">Cloud KMS root key → {state.vault.keyScope === 'per-tenant-kek' ? 'one AES-KW KEK per tenant' : 'one shared platform KEK'} → per-record AES-GCM-256 DEKs</div>
-              <div className="sds-row">
-                <button type="button" className="btn btn-secondary" data-focus="op:rekey-per-tenant" disabled={busy} onClick={() => onKeyScope('per-tenant-kek')}>Re-key: one KEK per tenant</button>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onKeyScope('shared-platform-kek')}>Re-key: shared platform KEK</button>
+              <div className="sds-row" style={{ margin: '8px 0' }}>
+                <button type="button" className="btn btn-secondary btn-sm" data-focus="op:rekey-per-tenant" disabled={busy} onClick={() => onKeyScope('per-tenant-kek')}>Re-key: one KEK per tenant</button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onKeyScope('shared-platform-kek')}>Re-key: shared platform KEK</button>
               </div>
-              <table className="sds-table">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Tenant</th>
+                    <th>KEK ID</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {TENANTS.map((t) => {
                     const ks = state.vault.tenants[t];
                     const kek = state.vault.keks.find((k) => k.kekId === ks.kekId);
                     return (
                       <tr key={t}>
-                        <td className="sds-mono">{t}<div className="sds-muted">{TENANT_LABELS[t]}</div></td>
-                        <td className="sds-mono">{ks.kekId}<div className="sds-muted">{kek?.rootMode}</div></td>
-                        <td><StatusBadge tone={ks.status === 'ENABLED' ? 'allowed' : 'blocked'} size="sm" mono>{ks.status}</StatusBadge></td>
+                        <td className="mono">{t}<div className="sds-muted">{TENANT_LABELS[t]}</div></td>
+                        <td className="mono">{ks.kekId}<div className="sds-muted">{kek?.rootMode}</div></td>
+                        <td><StatusBadge tone={ks.status === 'ENABLED' ? 'allowed' : 'blocked'} size="sm" mono dot>{ks.status}</StatusBadge></td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-            </div>
+            </SurfaceCard>
             <div className="sds-card">
               <div className="sds-title">Erasure requests (DPO queue)</div>
               {state.erasures.length === 0 && <div className="sds-muted">No erasure requests.</div>}
